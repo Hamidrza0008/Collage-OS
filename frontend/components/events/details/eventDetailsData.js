@@ -263,12 +263,26 @@ export function getEventDetails(idOrSlug) {
     return DETAILED_EVENTS[normalizedId];
   }
 
-  // 3. Search in ALL_EVENTS dataset
-  const match = ALL_EVENTS.find(
+  // 3. Search in ALL_EVENTS dataset + custom events in localStorage
+  let customEvents = [];
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem("college_os_student_events_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed?.customEvents)) {
+          customEvents = parsed.customEvents;
+        }
+      }
+    } catch {
+      // Ignore storage error
+    }
+  }
+  const match = [...customEvents, ...ALL_EVENTS].find(
     (e) =>
-      e.id.toLowerCase() === query ||
-      e.id.toLowerCase() === normalizedId ||
-      e.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") === query
+      String(e.id).toLowerCase() === query ||
+      String(e.id).toLowerCase() === normalizedId ||
+      e.title?.toLowerCase().replace(/[^a-z0-9]+/g, "-") === query
   );
 
   if (!match) {

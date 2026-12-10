@@ -27,37 +27,49 @@ import EventNotFound from "./EventNotFound";
 import EventDetailsSkeleton from "./EventDetailsSkeleton";
 
 export default function EventDetailsAssembler({ eventId, isLoading = false }) {
-  if (isLoading) {
-    return <EventDetailsSkeleton />;
-  }
-
   const initialEvent = getEventDetails(eventId);
 
-  if (!initialEvent) {
-    return <EventNotFound eventId={eventId} />;
-  }
-
-  const relatedEvents = getRelatedEvents(initialEvent.id);
-
-  // Interactive States
+  // Interactive States (all hooks declared unconditionally at top level)
   const [event, setEvent] = useState(initialEvent);
+  const [hasResolvedClient, setHasResolvedClient] = useState(Boolean(initialEvent));
   const [isBookmarked, setIsBookmarked] = useState(false);
-  const [isRegistered, setIsRegistered] = useState(Boolean(initialEvent.isRegistered));
-  const [registrationId, setRegistrationId] = useState(initialEvent.registrationId);
+  const [isRegistered, setIsRegistered] = useState(Boolean(initialEvent?.isRegistered));
+  const [registrationId, setRegistrationId] = useState(initialEvent?.registrationId || null);
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const [isAskModalOpen, setIsAskModalOpen] = useState(false);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
 
   useEffect(() => {
-    if (!initialEvent?.id) return;
-    setIsBookmarked(isSaved("event", initialEvent.id));
+    const timer = setTimeout(() => {
+      const resolved = getEventDetails(eventId);
+      if (resolved) {
+        setEvent((prev) => prev || resolved);
+        setIsBookmarked(isSaved("event", resolved.id));
+      }
+      setHasResolvedClient(true);
+    }, 0);
 
     const unsubscribe = subscribeToSavedChanges(() => {
-      setIsBookmarked(isSaved("event", initialEvent.id));
+      const resolved = getEventDetails(eventId);
+      const activeId = resolved?.id || eventId;
+      if (activeId) setIsBookmarked(isSaved("event", activeId));
     });
-    return () => unsubscribe();
-  }, [initialEvent?.id]);
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [eventId]);
+
+  if (isLoading || (!event && !hasResolvedClient)) {
+    return <EventDetailsSkeleton />;
+  }
+
+  if (!event) {
+    return <EventNotFound eventId={eventId} />;
+  }
+
+  const relatedEvents = getRelatedEvents(event.id);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -67,8 +79,8 @@ export default function EventDetailsAssembler({ eventId, isLoading = false }) {
   };
 
   const handleToggleBookmark = () => {
-    if (!initialEvent?.id) return;
-    const res = toggleSavedItem("event", initialEvent.id);
+    if (!event?.id) return;
+    const res = toggleSavedItem("event", event.id);
     setIsBookmarked(res.isSaved);
     showToast(
       res.isSaved

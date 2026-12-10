@@ -18,21 +18,14 @@ import NoticeNotFound from "./NoticeNotFound";
 import NoticeReaderSkeleton from "./NoticeReaderSkeleton";
 
 export default function NoticeReaderAssembler({ noticeId, isLoading = false }) {
-  if (isLoading) {
-    return <NoticeReaderSkeleton />;
-  }
-
   const initialNotice = getNoticeDetails(noticeId);
 
-  if (!initialNotice) {
-    return <NoticeNotFound noticeId={noticeId} />;
-  }
-
-  // Local state for user interactions
+  // Local state for user interactions (hooks unconditionally at top level)
   const [notice, setNotice] = useState(initialNotice);
-  const [isRead, setIsRead] = useState(Boolean(initialNotice.isRead));
+  const [hasResolvedClient, setHasResolvedClient] = useState(Boolean(initialNotice));
+  const [isRead, setIsRead] = useState(Boolean(initialNotice?.isRead));
   const [isBookmarked, setIsBookmarked] = useState(false);
-  const [isAcknowledged, setIsAcknowledged] = useState(Boolean(initialNotice.isAcknowledged));
+  const [isAcknowledged, setIsAcknowledged] = useState(Boolean(initialNotice?.isAcknowledged));
   const [acknowledgementData, setAcknowledgementData] = useState(null);
 
   // Modals state
@@ -44,14 +37,33 @@ export default function NoticeReaderAssembler({ noticeId, isLoading = false }) {
   const [toastMessage, setToastMessage] = useState(null);
 
   useEffect(() => {
-    if (!initialNotice?.id) return;
-    setIsBookmarked(isSaved("notice", initialNotice.id));
+    const timer = setTimeout(() => {
+      const resolved = getNoticeDetails(noticeId);
+      if (resolved) {
+        setNotice((prev) => prev || resolved);
+        setIsBookmarked(isSaved("notice", resolved.id));
+      }
+      setHasResolvedClient(true);
+    }, 0);
 
     const unsubscribe = subscribeToSavedChanges(() => {
-      setIsBookmarked(isSaved("notice", initialNotice.id));
+      const resolved = getNoticeDetails(noticeId);
+      const activeId = resolved?.id || noticeId;
+      if (activeId) setIsBookmarked(isSaved("notice", activeId));
     });
-    return () => unsubscribe();
-  }, [initialNotice?.id]);
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [noticeId]);
+
+  if (isLoading || (!notice && !hasResolvedClient)) {
+    return <NoticeReaderSkeleton />;
+  }
+
+  if (!notice) {
+    return <NoticeNotFound noticeId={noticeId} />;
+  }
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -60,7 +72,7 @@ export default function NoticeReaderAssembler({ noticeId, isLoading = false }) {
     }, 3200);
   };
 
-  const relatedNotices = getRelatedNotices(initialNotice.id);
+  const relatedNotices = getRelatedNotices(notice.id);
 
   // Handler: Toggle Read
   const handleToggleRead = () => {
@@ -73,8 +85,8 @@ export default function NoticeReaderAssembler({ noticeId, isLoading = false }) {
 
   // Handler: Toggle Bookmark
   const handleToggleBookmark = () => {
-    if (!initialNotice?.id) return;
-    const res = toggleSavedItem("notice", initialNotice.id);
+    if (!notice?.id) return;
+    const res = toggleSavedItem("notice", notice.id);
     setIsBookmarked(res.isSaved);
     showToast(res.isSaved ? "Notice saved to bookmarks." : "Notice removed from bookmarks.");
   };

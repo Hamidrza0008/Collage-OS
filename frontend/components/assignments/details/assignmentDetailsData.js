@@ -632,14 +632,45 @@ export function getAssignmentDetails(idOrSlug) {
     return DETAILED_ASSIGNMENTS[numericId];
   }
 
-  // 3. Search in ALL_ASSIGNMENTS or INITIAL_ASSIGNMENTS
-  const pool = ALL_ASSIGNMENTS || INITIAL_ASSIGNMENTS || [];
+  // 3. Search in ALL_ASSIGNMENTS or localStorage student/faculty custom assignments
+  let extraPool = [];
+  if (typeof window !== "undefined") {
+    try {
+      const sRaw = localStorage.getItem("college_os_student_assignments_v1");
+      if (sRaw) {
+        const sParsed = JSON.parse(sRaw);
+        if (Array.isArray(sParsed)) extraPool = extraPool.concat(sParsed);
+      }
+      const fRaw = localStorage.getItem("college_os_faculty_assignments_v1");
+      if (fRaw) {
+        const fParsed = JSON.parse(fRaw);
+        if (Array.isArray(fParsed)) {
+          extraPool = extraPool.concat(
+            fParsed.map((f) => ({
+              id: `fac-${f.id}`,
+              subject: (f.course || "DSA").split("(")[0].trim() || "DSA",
+              title: f.title,
+              description: f.description || "Faculty assignment posted on College OS.",
+              tags: ["Faculty Posted"],
+              dueStatus: f.dueMeta ? f.dueMeta.replace(/[()]/g, "") : "Upcoming",
+              dueDate: f.dueDate || "Oct 15, 2025",
+              marks: Number(f.maxMarks) || 25,
+              status: "pending",
+            }))
+          );
+        }
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+  }
+  const pool = [...extraPool, ...(ALL_ASSIGNMENTS || INITIAL_ASSIGNMENTS || [])];
   const match = pool.find(
     (a) =>
-      a.id.toLowerCase() === query ||
-      a.id.toLowerCase() === normalizedId ||
-      a.id.toLowerCase() === numericId ||
-      a.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") === query
+      String(a.id).toLowerCase() === query ||
+      String(a.id).toLowerCase() === normalizedId ||
+      String(a.id).toLowerCase() === numericId ||
+      a.title?.toLowerCase().replace(/[^a-z0-9]+/g, "-") === query
   );
 
   if (!match) {

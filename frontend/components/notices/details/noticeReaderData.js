@@ -514,12 +514,38 @@ export function getNoticeDetails(idOrSlug) {
     if (DETAILED_NOTICES[alias]) return DETAILED_NOTICES[alias];
   }
 
-  // Search in ALL_NOTICES from noticesData.js
-  const fallbackNotice = ALL_NOTICES.find(
+  // Search in ALL_NOTICES or custom faculty notices stored in localStorage
+  let customPool = [];
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem("college_os_faculty_notices_v2");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          customPool = parsed.map((n) => ({
+            id: n.id,
+            title: n.title,
+            description: n.description || n.content || "",
+            fullContent: n.content || n.description || "",
+            department: n.author || n.targetAudience || "Faculty Portal",
+            date: n.date || "Today",
+            files: n.attachment ? [n.attachment] : [],
+            category: n.category || "Important",
+            categoryType: (n.category || "important").toLowerCase().split(" ")[0],
+            type: n.type === "Announcement" ? "announcement" : "notice",
+          }));
+        }
+      }
+    } catch {
+      // Ignore storage error
+    }
+  }
+
+  const fallbackNotice = [...customPool, ...ALL_NOTICES].find(
     (n) =>
-      n.id.toLowerCase() === rawId ||
-      n.id.toLowerCase() === `not-${rawId}` ||
-      (rawId.startsWith("notice-") && n.id.toLowerCase() === `not-${rawId.replace("notice-", "")}`)
+      String(n.id).toLowerCase() === rawId ||
+      String(n.id).toLowerCase() === `not-${rawId}` ||
+      (rawId.startsWith("notice-") && String(n.id).toLowerCase() === `not-${rawId.replace("notice-", "")}`)
   );
 
   if (fallbackNotice) {

@@ -444,8 +444,20 @@ export function saveStoredInteraction(postId, data) {
 export function getFeedPostById(postId) {
   if (!postId) return null;
 
-  // 1. Look up in INITIAL_POSTS
-  const found = INITIAL_POSTS.find((p) => p.id === postId);
+  // 1. Look up in INITIAL_POSTS or persisted college_os_feed_posts_v1
+  let storedFeed = [];
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem("college_os_feed_posts_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) storedFeed = parsed;
+      }
+    } catch {
+      // Ignore storage error
+    }
+  }
+  const found = [...storedFeed, ...INITIAL_POSTS].find((p) => String(p.id) === String(postId));
   if (!found) return null;
 
   // 2. Retrieve local persisted overrides

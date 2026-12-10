@@ -61,6 +61,7 @@ export default function AssignmentDetailsAssembler({ assignmentId, isLoading = f
 
   // Interactive Component State (all hooks declared unconditionally at top level)
   const [assignment, setAssignment] = useState(initialAssignment);
+  const [hasResolvedClient, setHasResolvedClient] = useState(Boolean(initialAssignment));
   const [isSaved, setIsSaved] = useState(false);
   const [activeSubmission, setActiveSubmission] = useState(initialAssignment?.submission || null);
   const [submissionHistory, setSubmissionHistory] = useState(
@@ -76,44 +77,50 @@ export default function AssignmentDetailsAssembler({ assignmentId, isLoading = f
   const [toastMessage, setToastMessage] = useState(null);
 
   useEffect(() => {
-    if (!initialAssignment?.id) return;
     const timer = setTimeout(() => {
-      setIsSaved(checkIsSaved("assignment", initialAssignment.id));
-      try {
-        const raw = localStorage.getItem(STUDENT_SUBMISSIONS_KEY);
-        if (raw) {
-          const map = JSON.parse(raw);
-          const stored = map?.[initialAssignment.id];
-          if (stored) {
-            setActiveSubmission(stored.activeSubmission ?? null);
-            setSubmissionHistory(stored.submissionHistory || []);
-            if (stored.status) {
-              setAssignment((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      status: stored.status,
-                      dueStatus: stored.dueStatus || prev.dueStatus,
-                      currentAttempt: stored.currentAttempt ?? prev.currentAttempt,
-                    }
-                  : prev
-              );
+      const resolved = getAssignmentDetails(assignmentId);
+      if (resolved) {
+        setAssignment((prev) => prev || resolved);
+        setIsSaved(checkIsSaved("assignment", resolved.id));
+        try {
+          const raw = localStorage.getItem(STUDENT_SUBMISSIONS_KEY);
+          if (raw) {
+            const map = JSON.parse(raw);
+            const stored = map?.[resolved.id];
+            if (stored) {
+              setActiveSubmission(stored.activeSubmission ?? null);
+              setSubmissionHistory(stored.submissionHistory || []);
+              if (stored.status) {
+                setAssignment((prev) =>
+                  (prev || resolved)
+                    ? {
+                        ...(prev || resolved),
+                        status: stored.status,
+                        dueStatus: stored.dueStatus || (prev || resolved).dueStatus,
+                        currentAttempt: stored.currentAttempt ?? (prev || resolved).currentAttempt,
+                      }
+                    : null
+                );
+              }
             }
           }
+        } catch {
+          // Ignore parse error
         }
-      } catch {
-        // Ignore parse error
       }
+      setHasResolvedClient(true);
     }, 0);
 
     const unsubscribe = subscribeToSavedChanges(() => {
-      setIsSaved(checkIsSaved("assignment", initialAssignment.id));
+      const resolved = getAssignmentDetails(assignmentId);
+      const activeId = resolved?.id || assignmentId;
+      if (activeId) setIsSaved(checkIsSaved("assignment", activeId));
     });
     return () => {
       clearTimeout(timer);
       unsubscribe();
     };
-  }, [initialAssignment?.id]);
+  }, [assignmentId]);
 
   // Deep-link query param detection for ?modal=history or ?view=history
   useEffect(() => {
@@ -128,11 +135,11 @@ export default function AssignmentDetailsAssembler({ assignmentId, isLoading = f
     }
   }, []);
 
-  if (isLoading) {
+  if (isLoading || (!assignment && !hasResolvedClient)) {
     return <AssignmentDetailsSkeleton />;
   }
 
-  if (!initialAssignment || !assignment) {
+  if (!assignment) {
     return <AssignmentNotFound assignmentId={assignmentId} />;
   }
 
