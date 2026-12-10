@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import NoticesHero from "./NoticesHero";
 import NoticeFilters from "./NoticeFilters";
@@ -15,15 +15,108 @@ import NotificationSettingsModal from "./NotificationSettingsModal";
 import ContactAdminModal from "./ContactAdminModal";
 import MobileNoticeFilterDrawer from "./MobileNoticeFilterDrawer";
 import { ALL_NOTICES, ALL_ANNOUNCEMENTS } from "./noticesData";
+import { INITIAL_FACULTY_NOTICES } from "@/components/faculty/notices/facultyNoticesData";
 import { CheckCircle2 } from "lucide-react";
 import NoticesSkeleton from "./NoticesSkeleton";
 
 const ITEMS_PER_PAGE = 6;
+const STUDENT_NOTICES_READ_KEY = "college_os_student_notices_read_v1";
+const FACULTY_NOTICES_KEY = "college_os_faculty_notices_v2";
+const FACULTY_NOTICES_EVENT = "college_os_faculty_notices_updated";
+const INITIAL_FACULTY_IDS = new Set(INITIAL_FACULTY_NOTICES.map((n) => n.id));
+
+function loadReadNoticeIds() {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = localStorage.getItem(STUDENT_NOTICES_READ_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveReadNoticeIds(readSet) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(STUDENT_NOTICES_READ_KEY, JSON.stringify([...readSet]));
+  } catch {
+    // Ignore storage error
+  }
+}
+
+function mapFacultyItemToStudent(item, readSet) {
+  const isAnnouncement = item.type === "Announcement";
+  return {
+    id: item.id,
+    title: item.title,
+    description: item.description || item.content || "",
+    fullContent: item.content || item.description || "",
+    department: item.author || item.targetAudience || "Faculty Portal",
+    date: item.date || "Today",
+    filesCount: item.attachment ? 1 : 0,
+    files: item.attachment ? [item.attachment] : [],
+    category: item.category || "Important",
+    categoryType: (item.category || "important").toLowerCase().split(" ")[0],
+    pinned: Boolean(item.pinned),
+    type: isAnnouncement ? "announcement" : "notice",
+    unread: !readSet.has(item.id),
+  };
+}
+
+function loadMergedNoticesAndAnnouncements() {
+  const readSet = loadReadNoticeIds();
+  let customPublished = [];
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem(FACULTY_NOTICES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          customPublished = parsed.filter(
+            (n) => !INITIAL_FACULTY_IDS.has(n.id) && n.status !== "Draft"
+          );
+        }
+      }
+    } catch {
+      customPublished = [];
+    }
+  }
+
+  const mappedCustomNotices = customPublished
+    .filter((item) => item.type !== "Announcement")
+    .map((item) => mapFacultyItemToStudent(item, readSet));
+  const mappedCustomAnnouncements = customPublished
+    .filter((item) => item.type === "Announcement")
+    .map((item) => mapFacultyItemToStudent(item, readSet));
+
+  const nextNotices = [...mappedCustomNotices, ...ALL_NOTICES].map((n) =>
+    readSet.has(n.id) ? { ...n, unread: false } : n
+  );
+  const nextAnnouncements = [...mappedCustomAnnouncements, ...ALL_ANNOUNCEMENTS].map((a) =>
+    readSet.has(a.id) ? { ...a, unread: false } : a
+  );
+  return { nextNotices, nextAnnouncements };
+}
 
 export default function Notices({ isLoading = false }) {
   const router = useRouter();
   const [notices, setNotices] = useState(ALL_NOTICES);
   const [announcements, setAnnouncements] = useState(ALL_ANNOUNCEMENTS);
+
+  useEffect(() => {
+    const syncNotices = () => {
+      const { nextNotices, nextAnnouncements } = loadMergedNoticesAndAnnouncements();
+      setNotices(nextNotices);
+      setAnnouncements(nextAnnouncements);
+    };
+    const timer = setTimeout(syncNotices, 0);
+    window.addEventListener(FACULTY_NOTICES_EVENT, syncNotices);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener(FACULTY_NOTICES_EVENT, syncNotices);
+    };
+  }, []);
   const [activeTab, setActiveTab] = useState("notices"); // 'notices' | 'announcements'
   const [selectedDepartment, setSelectedDepartment] = useState("All Departments");
   const [selectedCategory, setSelectedCategory] = useState("All Categories");
@@ -146,6 +239,9 @@ export default function Notices({ isLoading = false }) {
   };
 
   const handleMarkAsRead = (id) => {
+    const readSet = loadReadNoticeIds();
+    readSet.add(id);
+    saveReadNoticeIds(readSet);
     setNotices((prev) =>
       prev.map((n) => (n.id === id ? { ...n, unread: false } : n))
     );

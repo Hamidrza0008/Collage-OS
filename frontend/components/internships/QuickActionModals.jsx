@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { downloadTextFile } from "@/components/faculty/facultyStore";
 import {
   X,
   ClipboardList,
@@ -21,6 +22,8 @@ export default function QuickActionModals({
   appliedOpportunities = [],
   onSelectOpportunity,
 }) {
+  const [downloadedResume, setDownloadedResume] = useState(false);
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === "Escape") onClose();
@@ -167,11 +170,19 @@ export default function QuickActionModals({
                   </div>
                   <button
                     type="button"
-                    onClick={() => alert("Downloading College_OS_Resume_Hamid_Rza.pdf")}
+                    onClick={() => {
+                      downloadTextFile(
+                        "College_OS_ATS_Resume_Summary.txt",
+                        "HAMID RZA\nB.Tech Computer Science & Engineering (Sem 7) | CGPA: 8.24\nSkills: React, Next.js, TypeScript, Tailwind CSS, Node.js, DSA\nFlagship Project: College OS Campus Super-App\n",
+                        "text/plain"
+                      );
+                      setDownloadedResume(true);
+                      setTimeout(() => setDownloadedResume(false), 2500);
+                    }}
                     className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#159B72] hover:bg-[#087A5B] text-white font-bold transition-all shadow-xs cursor-pointer"
                   >
                     <Download className="w-3 h-3" />
-                    <span>Download</span>
+                    <span>{downloadedResume ? "Downloaded!" : "Download"}</span>
                   </button>
                 </div>
 

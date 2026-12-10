@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "../providers/AuthProvider";
+import { loadProfileEditState, saveProfileEditState } from "../profile/edit/editProfileData";
 import SettingsHero from "./SettingsHero";
 import AccountSettingsCard from "./AccountSettingsCard";
 import AppearanceCard from "./AppearanceCard";
@@ -32,7 +33,7 @@ import {
 import { CheckCircle2 } from "lucide-react";
 
 export default function Settings({ role: propRole }) {
-  const { user: authUser } = useAuth();
+  const { user: authUser, updateCurrentUser } = useAuth();
   const pathname = usePathname();
 
   // Determine whether current context is faculty or student
@@ -40,6 +41,8 @@ export default function Settings({ role: propRole }) {
     propRole === "faculty" ||
     authUser?.role === "faculty" ||
     Boolean(pathname?.startsWith("/faculty"));
+
+  const settingsStorageKey = `college_os_settings_${isFaculty ? "faculty" : "student"}_v1`;
 
   // Page Loading State (Brief realistic mount shimmer)
   const [isLoading, setIsLoading] = useState(true);
@@ -90,6 +93,51 @@ export default function Settings({ role: propRole }) {
     isFaculty ? FACULTY_ACCOUNT_PROGRESS_ITEMS : ACCOUNT_PROGRESS_ITEMS
   );
 
+  const persistSettings = (patch = {}) => {
+    if (typeof window === "undefined") return;
+    try {
+      const payload = {
+        accentColor,
+        sidebarCollapsed,
+        animationsEnabled,
+        notifications,
+        language,
+        timeZone,
+        progressItems,
+        ...patch,
+      };
+      localStorage.setItem(settingsStorageKey, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        const raw = localStorage.getItem(settingsStorageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed.accentColor) setAccentColor(parsed.accentColor);
+          if (typeof parsed.sidebarCollapsed === "boolean") {
+            setSidebarCollapsed(parsed.sidebarCollapsed);
+          }
+          if (typeof parsed.animationsEnabled === "boolean") {
+            setAnimationsEnabled(parsed.animationsEnabled);
+          }
+          if (Array.isArray(parsed.notifications)) setNotifications(parsed.notifications);
+          if (parsed.language) setLanguage(parsed.language);
+          if (parsed.timeZone) setTimeZone(parsed.timeZone);
+          if (Array.isArray(parsed.progressItems)) setProgressItems(parsed.progressItems);
+        }
+      } catch {
+        // Fallback silently
+      }
+      setIsLoading(false);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [settingsStorageKey]);
+
   // Modals Visibility
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
@@ -107,29 +155,29 @@ export default function Settings({ role: propRole }) {
     }, 3000);
   };
 
-  // Brief mount delay to showcase skeleton transition
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 450);
-    return () => clearTimeout(timer);
-  }, []);
-
   // Handlers
   const handleSaveProfile = (updatedData) => {
     setProfile((prev) => ({
       ...prev,
       ...updatedData,
     }));
-    showToast("Profile details updated successfully!");
+    updateCurrentUser?.(updatedData);
+    if (!isFaculty) {
+      const currentProfile = loadProfileEditState();
+      saveProfileEditState({
+        ...currentProfile,
+        ...updatedData,
+      });
+    }
+    showToast("Profile details updated and saved!");
   };
 
   const handleToggleNotification = (id) => {
-    setNotifications((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, enabled: !item.enabled } : item
-      )
+    const next = notifications.map((item) =>
+      item.id === id ? { ...item, enabled: !item.enabled } : item
     );
+    setNotifications(next);
+    persistSettings({ notifications: next });
     const item = notifications.find((n) => n.id === id);
     if (item) {
       showToast(`${item.title} notifications ${!item.enabled ? "enabled" : "disabled"}`);
@@ -137,11 +185,11 @@ export default function Settings({ role: propRole }) {
   };
 
   const handleToggleProgressItem = (id) => {
-    setProgressItems((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, completed: !item.completed } : item
-      )
+    const next = progressItems.map((item) =>
+      item.id === id ? { ...item, completed: !item.completed } : item
     );
+    setProgressItems(next);
+    persistSettings({ progressItems: next });
   };
 
   const handleScrollToNotifications = () => {
@@ -182,16 +230,19 @@ export default function Settings({ role: propRole }) {
               accentColor={accentColor}
               onSelectAccentColor={(color) => {
                 setAccentColor(color);
+                persistSettings({ accentColor: color });
                 showToast("Accent color updated!");
               }}
               sidebarCollapsed={sidebarCollapsed}
               onToggleSidebarCollapsed={(val) => {
                 setSidebarCollapsed(val);
+                persistSettings({ sidebarCollapsed: val });
                 showToast(`Sidebar default collapse set to ${val ? "ON" : "OFF"}`);
               }}
               animationsEnabled={animationsEnabled}
               onToggleAnimations={(val) => {
                 setAnimationsEnabled(val);
+                persistSettings({ animationsEnabled: val });
                 showToast(`System animations ${val ? "enabled" : "disabled"}`);
               }}
             />
@@ -212,11 +263,13 @@ export default function Settings({ role: propRole }) {
               language={language}
               onLanguageChange={(val) => {
                 setLanguage(val);
+                persistSettings({ language: val });
                 showToast(`Language set to ${val}`);
               }}
               timeZone={timeZone}
               onTimeZoneChange={(val) => {
                 setTimeZone(val);
+                persistSettings({ timeZone: val });
                 showToast(`Time zone set to ${val}`);
               }}
               isFaculty={isFaculty}

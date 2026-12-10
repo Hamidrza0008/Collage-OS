@@ -18,11 +18,7 @@ import SubjectNotFound from "./SubjectNotFound";
 import SubjectDetailsSkeleton from "./SubjectDetailsSkeleton";
 
 export default function SubjectDetailsAssembler({ code, isLoading = false }) {
-  if (isLoading) return <SubjectDetailsSkeleton />;
-
   const subject = getSubjectDetails(code);
-
-  if (!subject) return <SubjectNotFound code={code} />;
 
   // ── Local State ─────────────────────────────────────────────────────────
   const [isSaved, setIsSaved] = useState(false);
@@ -32,13 +28,22 @@ export default function SubjectDetailsAssembler({ code, isLoading = false }) {
 
   useEffect(() => {
     if (!subject?.code) return;
-    setIsSaved(checkIsSaved("course", subject.code));
+    const timer = setTimeout(() => {
+      setIsSaved(checkIsSaved("course", subject.code));
+    }, 0);
 
     const unsubscribe = subscribeToSavedChanges(() => {
       setIsSaved(checkIsSaved("course", subject.code));
     });
-    return () => unsubscribe();
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
   }, [subject?.code]);
+
+  if (isLoading) return <SubjectDetailsSkeleton />;
+
+  if (!subject) return <SubjectNotFound code={code} />;
 
   const showToast = (msg) => {
     setToastMessage(msg);

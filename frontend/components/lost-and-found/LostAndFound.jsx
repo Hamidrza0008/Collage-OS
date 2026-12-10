@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import LostFoundHero from "./LostFoundHero";
 import LostFoundTabsAndSearch from "./LostFoundTabsAndSearch";
 import LostFoundCategoryChips from "./LostFoundCategoryChips";
@@ -27,9 +27,37 @@ import {
 } from "./my-reports/myReportsData";
 import { CheckCircle2 } from "lucide-react";
 
+const LOST_FOUND_STORAGE_KEY = "college_os_lost_found_items_v1";
+
+function saveLostFoundItems(list) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(LOST_FOUND_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore storage error
+  }
+}
+
 export default function LostAndFound({ isLoading = false }) {
   // Master Dataset State
   const [items, setItems] = useState(INITIAL_LOST_FOUND_ITEMS);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        const raw = localStorage.getItem(LOST_FOUND_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setItems(parsed);
+          }
+        }
+      } catch {
+        // Fallback to defaults
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Filter States
   const [activeTab, setActiveTab] = useState("all"); // 'all' | 'lost' | 'found'
@@ -262,15 +290,68 @@ export default function LostAndFound({ isLoading = false }) {
     showToast("Reset all filters");
   };
 
+  const syncItemToMyReports = (item, reportType, statusLabel) => {
+    const existingReports = loadMyReports();
+    const todayFormatted = new Date().toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+    const newReport = {
+      id: `rep-${item.id}`,
+      caseId: `LF-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+      linkedItemId: item.id,
+      type: reportType,
+      itemName: item.title,
+      category: item.category || "Others",
+      description: item.description,
+      location: item.location,
+      reportedAt: item.date || todayFormatted,
+      rawReportedAt: item.rawDate || new Date().toISOString(),
+      updatedAt: todayFormatted,
+      rawUpdatedAt: new Date().toISOString(),
+      status: statusLabel,
+      claimStatus: "Not Claimed",
+      image: item.image || null,
+      hasImage: Boolean(item.image),
+      distinguishingFeatures: "",
+      serialOrReference: "",
+      contactPreference: "College Email",
+      canEdit: true,
+      canCancel: true,
+      needsAction: false,
+      timeline: [
+        {
+          id: `tl-${Date.now()}`,
+          date: todayFormatted,
+          title: `${reportType} Filed`,
+          description: `Logged from Campus Lost & Found portal for ${item.location}.`,
+          actor: "You",
+        },
+      ],
+    };
+    saveMyReports([newReport, ...existingReports]);
+  };
+
   // Actions
   const handleReportLostSubmit = (newItem) => {
-    setItems((prev) => [newItem, ...prev]);
-    showToast("Lost item reported successfully.");
+    setItems((prev) => {
+      const updated = [newItem, ...prev];
+      saveLostFoundItems(updated);
+      return updated;
+    });
+    syncItemToMyReports(newItem, "Lost Report", "Searching");
+    showToast("Lost item reported and saved to My Reports.");
   };
 
   const handleReportFoundSubmit = (newItem) => {
-    setItems((prev) => [newItem, ...prev]);
-    showToast("Found item reported successfully.");
+    setItems((prev) => {
+      const updated = [newItem, ...prev];
+      saveLostFoundItems(updated);
+      return updated;
+    });
+    syncItemToMyReports(newItem, "Found Report", "Report Submitted");
+    showToast("Found item reported and saved to My Reports.");
   };
 
   const handleContactSubmit = (contactData) => {
@@ -278,11 +359,20 @@ export default function LostAndFound({ isLoading = false }) {
   };
 
   const handleMarkResolved = (itemId) => {
-    setItems((prev) =>
-      prev.map((item) =>
+    setItems((prev) => {
+      const updated = prev.map((item) =>
         item.id === itemId ? { ...item, status: "Resolved" } : item
-      )
+      );
+      saveLostFoundItems(updated);
+      return updated;
+    });
+    const existingReports = loadMyReports();
+    const updatedReports = existingReports.map((rep) =>
+      rep.linkedItemId === itemId || rep.id === itemId
+        ? { ...rep, status: "Resolved", updatedAt: "Today", rawUpdatedAt: new Date().toISOString() }
+        : rep
     );
+    saveMyReports(updatedReports);
     if (selectedItem && selectedItem.id === itemId) {
       setSelectedItem((prev) => ({ ...prev, status: "Resolved" }));
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import OpportunitiesHero from "./OpportunitiesHero";
 import OpportunityTabsAndSearch from "./OpportunityTabsAndSearch";
@@ -21,7 +21,37 @@ import {
   INITIAL_INTERNSHIPS,
   INITIAL_HACKATHONS,
 } from "./internshipsData";
+import {
+  getSavedItems,
+  toggleSavedItem,
+  subscribeToSavedChanges,
+} from "@/components/saved/savedItemsStore";
+import {
+  loadApplicationsState,
+  saveApplicationsState,
+} from "./applications/applicationsData";
 import { CheckCircle2 } from "lucide-react";
+
+const INTERNSHIPS_STATE_KEY = "college_os_student_internships_v1";
+
+function loadStudentInternshipsState() {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(INTERNSHIPS_STATE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveStudentInternshipsState(stateObj) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(INTERNSHIPS_STATE_KEY, JSON.stringify(stateObj));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 // Pure filter function outside component
 function filterOpportunities(list, { activeTab, searchQuery, selectedSkill, advancedFilters }) {
@@ -108,6 +138,8 @@ export default function InternshipsHackathons({ isLoading = false }) {
   // Master Datasets State
   const [internships, setInternships] = useState(INITIAL_INTERNSHIPS);
   const [hackathons, setHackathons] = useState(INITIAL_HACKATHONS);
+  const [customInternships, setCustomInternships] = useState([]);
+  const [customHackathons, setCustomHackathons] = useState([]);
 
   // Interaction Sets
   const [savedIds, setSavedIds] = useState(
@@ -118,6 +150,50 @@ export default function InternshipsHackathons({ isLoading = false }) {
   );
   const [appliedIds, setAppliedIds] = useState(new Set());
   const [registeredIds, setRegisteredIds] = useState(new Set());
+
+  useEffect(() => {
+    const syncState = () => {
+      const stored = loadStudentInternshipsState();
+      if (stored) {
+        if (Array.isArray(stored.customInternships)) {
+          setCustomInternships(stored.customInternships);
+          setInternships([...stored.customInternships, ...INITIAL_INTERNSHIPS]);
+        }
+        if (Array.isArray(stored.customHackathons)) {
+          setCustomHackathons(stored.customHackathons);
+          setHackathons([...stored.customHackathons, ...INITIAL_HACKATHONS]);
+        }
+        if (Array.isArray(stored.appliedIds)) {
+          setAppliedIds(new Set(stored.appliedIds));
+        }
+        if (Array.isArray(stored.registeredIds)) {
+          setRegisteredIds(new Set(stored.registeredIds));
+        }
+      }
+
+      const savedOpps = getSavedItems()
+        .filter((s) => s.entityType === "opportunity")
+        .map((s) => s.entityId);
+      const apps = loadApplicationsState();
+      const trackedIds = new Set(apps.map((a) => a.opportunityId));
+
+      setSavedIds((prev) => new Set([...prev, ...savedOpps]));
+      setAppliedIds((prev) => new Set([...prev, ...trackedIds]));
+    };
+
+    const timer = setTimeout(syncState, 0);
+    const unsubscribe = subscribeToSavedChanges(() => {
+      const savedOpps = getSavedItems()
+        .filter((s) => s.entityType === "opportunity")
+        .map((s) => s.entityId);
+      setSavedIds(new Set(savedOpps));
+    });
+
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, []);
 
   // Filter States
   const [activeTab, setActiveTab] = useState("all"); // 'all' | 'internships' | 'hackathons' | 'open-to-all'
@@ -248,14 +324,15 @@ export default function InternshipsHackathons({ isLoading = false }) {
 
   // Interactions: Bookmark toggle
   const handleToggleBookmark = (id) => {
+    const res = toggleSavedItem("opportunity", id);
     setSavedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) {
+      if (res.isSaved) {
+        next.add(id);
+        showToast("Opportunity bookmarked successfully!");
+      } else {
         next.delete(id);
         showToast("Removed opportunity from saved bookmarks");
-      } else {
-        next.add(id);
-        showToast("Opportunity bookmarked successfully! 🔖");
       }
       return next;
     });
@@ -267,12 +344,76 @@ export default function InternshipsHackathons({ isLoading = false }) {
   };
 
   const handleApplySuccess = (opportunityId, actionType) => {
+    const target =
+      internships.find((i) => i.id === opportunityId) ||
+      hackathons.find((h) => h.id === opportunityId);
+
+    const todayStr = new Date().toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+
+    if (target) {
+      const existingApps = loadApplicationsState();
+      const alreadyTracked = existingApps.some(
+        (a) => a.opportunityId === opportunityId || a.id === `app-${opportunityId}`
+      );
+      if (!alreadyTracked) {
+        const isHack = target.type === "hackathon" || actionType === "registered";
+        const newApp = {
+          id: `app-${opportunityId}-${Date.now()}`,
+          applicationId: `APP-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+          opportunityId,
+          opportunityTitle: target.title,
+          type: isHack ? "Hackathon" : "Internship",
+          company: target.company || "Campus Partner",
+          logoType: target.logoType || "custom",
+          location: target.location || "Remote / Campus",
+          workMode: target.mode || "Hybrid",
+          stipend: target.stipend || target.prize || "Certificate & Stipend",
+          appliedAt: todayStr,
+          updatedAt: todayStr,
+          deadline: target.deadline || "30 Oct 2025",
+          status: "Submitted",
+          currentStage: isHack ? "Registered" : "Application Submitted",
+          nextAction: isHack ? "Await team verification & problem statement" : "Recruiter resume screening",
+          nextActionDue: "7 days",
+          withdrawable: true,
+          resume: "College_OS_Resume.pdf",
+          coverNote: "Submitted via College OS Student Opportunities Portal.",
+          timeline: [
+            {
+              date: todayStr,
+              title: isHack ? "Registration Confirmed" : "Application Submitted",
+              description: `Successfully submitted for ${target.title}.`,
+            },
+          ],
+        };
+        saveApplicationsState([newApp, ...existingApps]);
+      }
+    }
+
     if (actionType === "registered") {
-      setRegisteredIds((prev) => new Set([...prev, opportunityId]));
-      showToast("Registration Confirmed! Pass sent to student email. 🎟️");
+      const nextReg = new Set([...registeredIds, opportunityId]);
+      setRegisteredIds(nextReg);
+      saveStudentInternshipsState({
+        customInternships,
+        customHackathons,
+        appliedIds: [...appliedIds],
+        registeredIds: [...nextReg],
+      });
+      showToast("Registration Confirmed! Added to My Applications.");
     } else {
-      setAppliedIds((prev) => new Set([...prev, opportunityId]));
-      showToast("Application Submitted successfully! Track in My Applications. 🚀");
+      const nextApp = new Set([...appliedIds, opportunityId]);
+      setAppliedIds(nextApp);
+      saveStudentInternshipsState({
+        customInternships,
+        customHackathons,
+        appliedIds: [...nextApp],
+        registeredIds: [...registeredIds],
+      });
+      showToast("Application Submitted successfully! Track in My Applications.");
     }
   };
 
@@ -319,13 +460,29 @@ export default function InternshipsHackathons({ isLoading = false }) {
   // Submit New Opportunity Callback
   const handleOpportunitySubmitted = (newOpp) => {
     if (newOpp.type === "hackathon") {
+      const updatedCustom = [newOpp, ...customHackathons];
+      setCustomHackathons(updatedCustom);
       setHackathons((prev) => [newOpp, ...prev]);
       setActiveTab("hackathons");
       setHackathonsPage(1);
+      saveStudentInternshipsState({
+        customInternships,
+        customHackathons: updatedCustom,
+        appliedIds: [...appliedIds],
+        registeredIds: [...registeredIds],
+      });
     } else {
+      const updatedCustom = [newOpp, ...customInternships];
+      setCustomInternships(updatedCustom);
       setInternships((prev) => [newOpp, ...prev]);
       setActiveTab("internships");
       setInternshipsPage(1);
+      saveStudentInternshipsState({
+        customInternships: updatedCustom,
+        customHackathons,
+        appliedIds: [...appliedIds],
+        registeredIds: [...registeredIds],
+      });
     }
     showToast(`Opportunity "${newOpp.title}" posted to student portal!`);
   };

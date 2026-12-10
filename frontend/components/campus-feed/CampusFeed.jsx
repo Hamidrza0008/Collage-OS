@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import CampusFeedHero from "./CampusFeedHero";
 import CreatePostComposer from "./CreatePostComposer";
@@ -20,13 +20,66 @@ import QuickActionsCard from "./QuickActionsCard";
 import StayConnectedCard from "./StayConnectedCard";
 
 import { INITIAL_POSTS, filterFeedPosts } from "./feedData";
+import {
+  isSaved as checkIsSaved,
+  toggleSavedItem,
+  subscribeToSavedChanges,
+} from "@/components/saved/savedItemsStore";
 import { CheckCircle2 } from "lucide-react";
+
+const FEED_POSTS_KEY = "college_os_feed_posts_v1";
+
+function saveFeedPosts(list) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(FEED_POSTS_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore storage error
+  }
+}
 
 export default function CampusFeed({ isLoading = false }) {
   const router = useRouter();
 
   // Master Posts State
   const [posts, setPosts] = useState(INITIAL_POSTS);
+
+  useEffect(() => {
+    const syncSavedAndPosts = () => {
+      let basePosts = INITIAL_POSTS;
+      try {
+        const raw = localStorage.getItem(FEED_POSTS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            basePosts = parsed;
+          }
+        }
+      } catch {
+        basePosts = INITIAL_POSTS;
+      }
+      setPosts(
+        basePosts.map((p) => ({
+          ...p,
+          isSaved: checkIsSaved("feedPost", p.id),
+        }))
+      );
+    };
+
+    const timer = setTimeout(syncSavedAndPosts, 0);
+    const unsubscribe = subscribeToSavedChanges(() => {
+      setPosts((prev) =>
+        prev.map((p) => ({
+          ...p,
+          isSaved: checkIsSaved("feedPost", p.id),
+        }))
+      );
+    });
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, []);
 
   // Filter States
   const [activeTab, setActiveTab] = useState("for-you"); // 'for-you' | 'following' | 'latest'
@@ -99,29 +152,35 @@ export default function CampusFeed({ isLoading = false }) {
   };
 
   const handleCreatePostSubmit = (newPost) => {
-    setPosts((prev) => [newPost, ...prev]);
+    setPosts((prev) => {
+      const updated = [newPost, ...prev];
+      saveFeedPosts(updated);
+      return updated;
+    });
     setCurrentPage(1);
     showToast("Your post has been published.");
   };
 
   // Like Toggle
   const handleLikeToggle = (postId) => {
-    setPosts((prev) =>
-      prev.map((p) => {
+    setPosts((prev) => {
+      const updated = prev.map((p) => {
         if (p.id === postId) {
           const isLiked = !p.isLiked;
           const likesCount = isLiked ? p.likesCount + 1 : Math.max(0, p.likesCount - 1);
           return { ...p, isLiked, likesCount };
         }
         return p;
-      })
-    );
+      });
+      saveFeedPosts(updated);
+      return updated;
+    });
   };
 
   // Add Comment
   const handleAddComment = (postId, commentObj) => {
-    setPosts((prev) =>
-      prev.map((p) => {
+    setPosts((prev) => {
+      const updated = prev.map((p) => {
         if (p.id === postId) {
           const updatedComments = [commentObj, ...(p.comments || [])];
           return {
@@ -132,34 +191,43 @@ export default function CampusFeed({ isLoading = false }) {
           };
         }
         return p;
-      })
-    );
+      });
+      saveFeedPosts(updated);
+      return updated;
+    });
     showToast("Comment posted.");
   };
 
   // Save / Bookmark Toggle
   const handleSaveToggle = (postId) => {
-    setPosts((prev) =>
-      prev.map((p) => {
-        if (p.id === postId) {
-          const isSaved = !p.isSaved;
-          showToast(isSaved ? "Post saved to bookmarks" : "Post removed from bookmarks");
-          return { ...p, isSaved };
-        }
-        return p;
-      })
-    );
+    const res = toggleSavedItem("feedPost", postId);
+    setPosts((prev) => {
+      const updated = prev.map((p) =>
+        p.id === postId ? { ...p, isSaved: res.isSaved } : p
+      );
+      saveFeedPosts(updated);
+      return updated;
+    });
+    showToast(res.isSaved ? "Post saved to bookmarks" : "Post removed from bookmarks");
   };
 
   // Delete Post (for own post)
   const handleDeletePost = (postId) => {
-    setPosts((prev) => prev.filter((p) => p.id !== postId));
+    setPosts((prev) => {
+      const updated = prev.filter((p) => p.id !== postId);
+      saveFeedPosts(updated);
+      return updated;
+    });
     showToast("Post deleted.");
   };
 
   // Hide Post
   const handleHidePost = (postId) => {
-    setPosts((prev) => prev.filter((p) => p.id !== postId));
+    setPosts((prev) => {
+      const updated = prev.filter((p) => p.id !== postId);
+      saveFeedPosts(updated);
+      return updated;
+    });
     showToast("Post hidden from your feed.");
   };
 
@@ -179,8 +247,8 @@ export default function CampusFeed({ isLoading = false }) {
 
   // Vote on Poll
   const handleVotePoll = (postId, optionId) => {
-    setPosts((prev) =>
-      prev.map((p) => {
+    setPosts((prev) => {
+      const updated = prev.map((p) => {
         if (p.id === postId && p.poll) {
           const updatedOptions = p.poll.options.map((opt) => {
             if (opt.id === optionId) {
@@ -199,8 +267,10 @@ export default function CampusFeed({ isLoading = false }) {
           };
         }
         return p;
-      })
-    );
+      });
+      saveFeedPosts(updated);
+      return updated;
+    });
     showToast("Vote recorded!");
   };
 
@@ -319,9 +389,7 @@ export default function CampusFeed({ isLoading = false }) {
           <QuickActionsCard
             onOpenComposer={handleOpenComposer}
             onOpenJoinGroups={() => setIsJoinCommunityOpen(true)}
-            onExploreStudents={() => {
-              showToast("Explore Students directory opened");
-            }}
+            onExploreStudents={() => router.push("/student/search?type=students")}
             onFilterPolls={handleFilterPolls}
           />
 

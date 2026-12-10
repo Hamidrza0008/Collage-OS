@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import AssignmentsHero from "./AssignmentsHero";
 import AssignmentFilters from "./AssignmentFilters";
 import AssignmentList from "./AssignmentList";
@@ -12,14 +12,87 @@ import QuickActionsCard from "./QuickActionsCard";
 import AssignmentDetailsModal from "./AssignmentDetailsModal";
 import UploadAssignmentModal from "./UploadAssignmentModal";
 import SubmissionHistoryModal from "./SubmissionHistoryModal";
-import { ALL_ASSIGNMENTS, SUBJECTS_LIST } from "./assignmentsData";
+import { ALL_ASSIGNMENTS } from "./assignmentsData";
+import {
+  FACULTY_STORE_EVENT,
+  getStoredFacultyAssignments,
+  downloadTextFile,
+} from "@/components/faculty/facultyStore";
 import { CheckCircle2 } from "lucide-react";
 import AssignmentsSkeleton from "./AssignmentsSkeleton";
 
 const ITEMS_PER_PAGE = 6;
+const STUDENT_ASSIGNMENTS_KEY = "college_os_student_assignments_v1";
+const STUDENT_ASSIGNMENTS_EVENT = "college_os_student_assignments_updated";
+
+function mapFacultyAssignmentToStudent(facAsg) {
+  const courseName = (facAsg.course || "DSA").split("(")[0].trim() || "DSA";
+  return {
+    id: `fac-${facAsg.id}`,
+    subject: courseName,
+    title: facAsg.title,
+    description: facAsg.description || "New faculty assignment posted for your batch.",
+    tags: ["Faculty Posted", courseName],
+    dueStatus: facAsg.dueMeta ? facAsg.dueMeta.replace(/[()]/g, "") : "Upcoming",
+    dueDate: facAsg.dueDate || "Oct 15, 2025",
+    marks: Number(facAsg.maxMarks) || 25,
+    priority: "High Priority",
+    priorityType: "high",
+    status: "pending",
+    urgency: "urgent",
+    icon: "code",
+  };
+}
+
+function loadMergedStudentAssignments() {
+  if (typeof window === "undefined") return ALL_ASSIGNMENTS;
+  let baseList = ALL_ASSIGNMENTS;
+  try {
+    const raw = localStorage.getItem(STUDENT_ASSIGNMENTS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        baseList = parsed;
+      }
+    }
+  } catch {
+    baseList = ALL_ASSIGNMENTS;
+  }
+
+  const customFaculty = getStoredFacultyAssignments()
+    .filter((f) => f.isCustom)
+    .map(mapFacultyAssignmentToStudent);
+
+  const existingIds = new Set(baseList.map((a) => String(a.id)));
+  const newOnes = customFaculty.filter((c) => !existingIds.has(String(c.id)));
+  return [...newOnes, ...baseList];
+}
+
+function saveStudentAssignments(list) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(STUDENT_ASSIGNMENTS_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export default function Assignments({ isLoading = false }) {
   const [assignments, setAssignments] = useState(ALL_ASSIGNMENTS);
+
+  useEffect(() => {
+    const syncAssignments = () => {
+      setAssignments(loadMergedStudentAssignments());
+    };
+    const timer = setTimeout(syncAssignments, 0);
+    window.addEventListener(FACULTY_STORE_EVENT, syncAssignments);
+    window.addEventListener(STUDENT_ASSIGNMENTS_EVENT, syncAssignments);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener(FACULTY_STORE_EVENT, syncAssignments);
+      window.removeEventListener(STUDENT_ASSIGNMENTS_EVENT, syncAssignments);
+    };
+  }, []);
   const [activeTab, setActiveTab] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSubject, setSelectedSubject] = useState("All Subjects");
@@ -110,8 +183,8 @@ export default function Assignments({ isLoading = false }) {
 
   // Toggle status for 3-dot menu or submission action
   const handleToggleStatus = (assignmentId) => {
-    setAssignments((prev) =>
-      prev.map((item) => {
+    setAssignments((prev) => {
+      const updated = prev.map((item) => {
         if (item.id === assignmentId) {
           const isNowSubmitted = item.status !== "submitted";
           return {
@@ -126,8 +199,10 @@ export default function Assignments({ isLoading = false }) {
           };
         }
         return item;
-      })
-    );
+      });
+      saveStudentAssignments(updated);
+      return updated;
+    });
     showToast("Assignment status updated successfully.");
   };
 
@@ -144,9 +219,18 @@ export default function Assignments({ isLoading = false }) {
       case "upload":
         setIsUploadModalOpen(true);
         break;
-      case "syllabus":
-        showToast("Downloading syllabus & assignments bundle...");
+      case "syllabus": {
+        const summary = assignments
+          .map((a) => `- [${a.subject}] ${a.title} (${a.status.toUpperCase()}, Due: ${a.dueDate})`)
+          .join("\n");
+        downloadTextFile(
+          "college_os_assignments_syllabus.txt",
+          `College OS - Student Assignments & Deadlines Summary\n==================================================\n${summary}\n`,
+          "text/plain"
+        );
+        showToast("Downloaded syllabus & assignments summary!");
         break;
+      }
       case "calendar":
         showToast("Viewing academic calendar for August 2025.");
         break;
@@ -182,7 +266,11 @@ export default function Assignments({ isLoading = false }) {
       urgency: "submitted",
       icon: "code",
     };
-    setAssignments((prev) => [newAssignment, ...prev]);
+    setAssignments((prev) => {
+      const updated = [newAssignment, ...prev];
+      saveStudentAssignments(updated);
+      return updated;
+    });
     setCurrentPage(1);
     showToast(`"${data.title}" submitted successfully!`);
   };

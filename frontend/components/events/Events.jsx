@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import EventsHero from "./EventsHero";
 import EventTabsAndFilters from "./EventTabsAndFilters";
@@ -20,11 +20,39 @@ import { ALL_EVENTS } from "./eventsData";
 import { CheckCircle2 } from "lucide-react";
 
 const ITEMS_PER_PAGE = 6;
+const STUDENT_EVENTS_KEY = "college_os_student_events_v1";
+
+function loadStudentEventsState() {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(STUDENT_EVENTS_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveStudentEventsState(customEvents, interestedSet, registeredSet) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(
+      STUDENT_EVENTS_KEY,
+      JSON.stringify({
+        customEvents,
+        interestedIds: [...interestedSet],
+        registeredIds: [...registeredSet],
+      })
+    );
+  } catch {
+    // Ignore storage error
+  }
+}
 
 export default function Events({ isLoading = false }) {
   const router = useRouter();
   // Master event dataset state
-  const [events] = useState(ALL_EVENTS);
+  const [events, setEvents] = useState(ALL_EVENTS);
+  const [customEvents, setCustomEvents] = useState([]);
 
   // Filter States
   const [activeTab, setActiveTab] = useState("all"); // 'all' | 'upcoming' | 'ongoing' | 'past'
@@ -36,6 +64,24 @@ export default function Events({ isLoading = false }) {
   // Interaction States
   const [interestedIds, setInterestedIds] = useState(new Set(["event-3"]));
   const [registeredIds, setRegisteredIds] = useState(new Set());
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const stored = loadStudentEventsState();
+      if (!stored) return;
+      if (Array.isArray(stored.customEvents) && stored.customEvents.length > 0) {
+        setCustomEvents(stored.customEvents);
+        setEvents([...stored.customEvents, ...ALL_EVENTS]);
+      }
+      if (Array.isArray(stored.interestedIds)) {
+        setInterestedIds(new Set(stored.interestedIds));
+      }
+      if (Array.isArray(stored.registeredIds)) {
+        setRegisteredIds(new Set(stored.registeredIds));
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [isProposalModalOpen, setIsProposalModalOpen] = useState(false);
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
@@ -162,12 +208,17 @@ export default function Events({ isLoading = false }) {
         next.add(eventId);
         showToast("Marked as Interested! Added to your event watchlist.");
       }
+      saveStudentEventsState(customEvents, next, registeredIds);
       return next;
     });
   };
 
   const handleRegisterSuccess = (eventId) => {
-    setRegisteredIds((prev) => new Set([...prev, eventId]));
+    setRegisteredIds((prev) => {
+      const next = new Set([...prev, eventId]);
+      saveStudentEventsState(customEvents, interestedIds, next);
+      return next;
+    });
     showToast("Registration confirmed! Check your student email for pass.");
   };
 
@@ -307,9 +358,41 @@ export default function Events({ isLoading = false }) {
       <SubmitProposalModal
         isOpen={isProposalModalOpen}
         onClose={() => setIsProposalModalOpen(false)}
-        onSubmitSuccess={(data) =>
-          showToast(`Event proposal for "${data.title}" submitted to Student Council.`)
-        }
+        onSubmitSuccess={(data) => {
+          const proposedEvent = {
+            id: `event-prop-${Date.now()}`,
+            title: data.title,
+            category: data.category || "Workshop",
+            badges: ["Proposed"],
+            isFeatured: false,
+            isPopular: false,
+            description:
+              data.description || "Student-proposed campus event pending Student Council scheduling.",
+            date: data.dates || "TBA",
+            time: "10:00 AM – 1:00 PM",
+            venue: data.venue || "Main Campus",
+            participation: "Open to All",
+            goingCount: 1,
+            status: "upcoming",
+            image: "/assets/events/nextjs-workshop.jpg",
+            actionType: "register",
+            organizer: "Student Proposal",
+            dayNumber: 28,
+            hasImageOverlayBadge: "Proposed",
+            categoryTheme: {
+              bg: "bg-emerald-100 dark:bg-emerald-950/60",
+              text: "text-emerald-700 dark:text-emerald-300",
+              border: "border-emerald-200 dark:border-emerald-800/50",
+            },
+          };
+          const updatedCustom = [proposedEvent, ...customEvents];
+          const updatedInterested = new Set([...interestedIds, proposedEvent.id]);
+          setCustomEvents(updatedCustom);
+          setEvents([proposedEvent, ...events]);
+          setInterestedIds(updatedInterested);
+          saveStudentEventsState(updatedCustom, updatedInterested, registeredIds);
+          showToast(`Event proposal for "${data.title}" added to campus events!`);
+        }}
       />
 
       <EventNotificationModal

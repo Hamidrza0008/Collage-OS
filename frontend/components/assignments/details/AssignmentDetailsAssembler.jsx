@@ -28,44 +28,43 @@ import DocumentViewerModal from "@/components/shared/DocumentViewerModal";
 import AssignmentNotFound from "./AssignmentNotFound";
 import AssignmentDetailsSkeleton from "./AssignmentDetailsSkeleton";
 
-export default function AssignmentDetailsAssembler({ assignmentId, isLoading = false }) {
-  if (isLoading) {
-    return <AssignmentDetailsSkeleton />;
-  }
+const STUDENT_SUBMISSIONS_KEY = "college_os_student_submissions_v1";
+const STUDENT_ASSIGNMENTS_KEY = "college_os_student_assignments_v1";
+const STUDENT_ASSIGNMENTS_EVENT = "college_os_student_assignments_updated";
 
+function syncAssignmentStatusInList(assignmentId, nextStatus, dueStatus, urgency) {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = localStorage.getItem(STUDENT_ASSIGNMENTS_KEY);
+    if (!raw) return;
+    const list = JSON.parse(raw);
+    if (!Array.isArray(list)) return;
+    const updated = list.map((item) =>
+      String(item.id) === String(assignmentId)
+        ? {
+            ...item,
+            status: nextStatus,
+            dueStatus,
+            urgency,
+          }
+        : item
+    );
+    localStorage.setItem(STUDENT_ASSIGNMENTS_KEY, JSON.stringify(updated));
+    window.dispatchEvent(new CustomEvent(STUDENT_ASSIGNMENTS_EVENT));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export default function AssignmentDetailsAssembler({ assignmentId, isLoading = false }) {
   const initialAssignment = getAssignmentDetails(assignmentId);
 
-  if (!initialAssignment) {
-    return <AssignmentNotFound assignmentId={assignmentId} />;
-  }
-
-  // Interactive Component State
+  // Interactive Component State (all hooks declared unconditionally at top level)
   const [assignment, setAssignment] = useState(initialAssignment);
   const [isSaved, setIsSaved] = useState(false);
-
-  useEffect(() => {
-    if (!initialAssignment?.id) return;
-    setIsSaved(checkIsSaved("assignment", initialAssignment.id));
-
-    const unsubscribe = subscribeToSavedChanges(() => {
-      setIsSaved(checkIsSaved("assignment", initialAssignment.id));
-    });
-    return () => unsubscribe();
-  }, [initialAssignment?.id]);
-
-  // Deep-link query param detection for ?modal=history or ?view=history
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get("view") === "history" || urlParams.get("modal") === "history") {
-        setIsHistoryModalOpen(true);
-      }
-    }
-  }, []);
-
-  const [activeSubmission, setActiveSubmission] = useState(initialAssignment.submission);
+  const [activeSubmission, setActiveSubmission] = useState(initialAssignment?.submission || null);
   const [submissionHistory, setSubmissionHistory] = useState(
-    initialAssignment.submissionHistory || []
+    initialAssignment?.submissionHistory || []
   );
   const [pendingPayload, setPendingPayload] = useState(null);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
@@ -75,6 +74,67 @@ export default function AssignmentDetailsAssembler({ assignmentId, isLoading = f
   const [historyModalInitialAttempt, setHistoryModalInitialAttempt] = useState(null);
   const [activeDocument, setActiveDocument] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
+
+  useEffect(() => {
+    if (!initialAssignment?.id) return;
+    const timer = setTimeout(() => {
+      setIsSaved(checkIsSaved("assignment", initialAssignment.id));
+      try {
+        const raw = localStorage.getItem(STUDENT_SUBMISSIONS_KEY);
+        if (raw) {
+          const map = JSON.parse(raw);
+          const stored = map?.[initialAssignment.id];
+          if (stored) {
+            setActiveSubmission(stored.activeSubmission ?? null);
+            setSubmissionHistory(stored.submissionHistory || []);
+            if (stored.status) {
+              setAssignment((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      status: stored.status,
+                      dueStatus: stored.dueStatus || prev.dueStatus,
+                      currentAttempt: stored.currentAttempt ?? prev.currentAttempt,
+                    }
+                  : prev
+              );
+            }
+          }
+        }
+      } catch {
+        // Ignore parse error
+      }
+    }, 0);
+
+    const unsubscribe = subscribeToSavedChanges(() => {
+      setIsSaved(checkIsSaved("assignment", initialAssignment.id));
+    });
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [initialAssignment?.id]);
+
+  // Deep-link query param detection for ?modal=history or ?view=history
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get("view") === "history" || urlParams.get("modal") === "history") {
+        const timer = setTimeout(() => {
+          setIsHistoryModalOpen(true);
+        }, 0);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, []);
+
+  if (isLoading) {
+    return <AssignmentDetailsSkeleton />;
+  }
+
+  if (!initialAssignment || !assignment) {
+    return <AssignmentNotFound assignmentId={assignmentId} />;
+  }
 
   const handleOpenHistoryModal = (attemptNum = null) => {
     setHistoryModalInitialAttempt(attemptNum);
@@ -188,8 +248,9 @@ export default function AssignmentDetailsAssembler({ assignmentId, isLoading = f
       marksEarned: null,
     };
 
+    const nextHistory = [newHistoryVersion, ...submissionHistory];
     setActiveSubmission(createdSubmission);
-    setSubmissionHistory((prev) => [newHistoryVersion, ...prev]);
+    setSubmissionHistory(nextHistory);
 
     setAssignment((prev) => ({
       ...prev,
@@ -197,6 +258,24 @@ export default function AssignmentDetailsAssembler({ assignmentId, isLoading = f
       dueStatus: "Submitted before deadline",
       currentAttempt: attemptNum,
     }));
+
+    if (typeof window !== "undefined" && assignment?.id) {
+      try {
+        const raw = localStorage.getItem(STUDENT_SUBMISSIONS_KEY);
+        const map = raw ? JSON.parse(raw) : {};
+        map[assignment.id] = {
+          activeSubmission: createdSubmission,
+          submissionHistory: nextHistory,
+          status: "submitted",
+          dueStatus: "Submitted before deadline",
+          currentAttempt: attemptNum,
+        };
+        localStorage.setItem(STUDENT_SUBMISSIONS_KEY, JSON.stringify(map));
+        syncAssignmentStatusInList(assignment.id, "submitted", "Submitted", "submitted");
+      } catch {
+        // Ignore
+      }
+    }
 
     showToast("Assignment submitted successfully! Solution queued for faculty evaluation.");
     handleScrollToSubmission();
@@ -253,6 +332,23 @@ export default function AssignmentDetailsAssembler({ assignmentId, isLoading = f
       status: "pending",
       dueStatus: "Due in 2 days",
     }));
+    if (typeof window !== "undefined" && assignment?.id) {
+      try {
+        const raw = localStorage.getItem(STUDENT_SUBMISSIONS_KEY);
+        const map = raw ? JSON.parse(raw) : {};
+        map[assignment.id] = {
+          activeSubmission: null,
+          submissionHistory,
+          status: "pending",
+          dueStatus: "Due in 2 days",
+          currentAttempt: assignment.currentAttempt,
+        };
+        localStorage.setItem(STUDENT_SUBMISSIONS_KEY, JSON.stringify(map));
+        syncAssignmentStatusInList(assignment.id, "pending", "Due in 2 days", "urgent");
+      } catch {
+        // Ignore
+      }
+    }
     showToast("Workspace reopened for new submission attempt.");
     handleScrollToSubmission();
   };
