@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Search, Bell, Sun, Moon, ChevronDown, Menu, X, CheckCircle2 } from "lucide-react";
 import { useTheme } from "../providers/ThemeProvider";
+import { useAuth } from "../providers/AuthProvider";
 import FontSwitcherDropdown from "./FontSwitcherDropdown";
 import NavbarSearchModal from "./NavbarSearchModal";
 import NotificationPanel from "./NotificationPanel";
@@ -21,6 +22,7 @@ import { loadProfileEditState } from "@/components/profile/edit/editProfileData"
 export default function Navbar({ onMenuToggle, user = STUDENT_USER }) {
   const router = useRouter();
   const { isDark, toggleTheme } = useTheme();
+  const { user: authUser } = useAuth();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
@@ -145,9 +147,23 @@ export default function Navbar({ onMenuToggle, user = STUDENT_USER }) {
     showToast("All notifications marked as read.");
   };
 
+  const isFaculty = user?.role === "faculty" || (authUser?.role && authUser.role !== "student");
+
+  const mapRouteForRole = (route) => {
+    if (!isFaculty) return route || "/student/notifications";
+    if (!route) return "/faculty/notices";
+    if (route.startsWith("/faculty")) return route;
+    if (route.includes("notice")) return "/faculty/notices";
+    if (route.includes("assignment")) return "/faculty/assignments";
+    if (route.includes("event")) return "/faculty/events";
+    if (route.includes("academic") || route.includes("attendance")) return "/faculty/attendance";
+    if (route.includes("grade") || route.includes("marks")) return "/faculty/marks";
+    return "/faculty/notices";
+  };
+
   const handleViewAllNotifications = () => {
     setIsNotificationsOpen(false);
-    router.push("/student/notifications");
+    router.push(isFaculty ? "/faculty/notices" : "/student/notifications");
   };
 
   const handleNotificationClick = (item) => {
@@ -155,22 +171,27 @@ export default function Navbar({ onMenuToggle, user = STUDENT_USER }) {
     if (item.unread) {
       markNotificationAsRead(item.id);
     }
-    if (item.route) {
-      router.push(item.route);
-    } else {
-      router.push("/student/notifications");
-    }
+    router.push(mapRouteForRole(item.route));
   };
 
-  const isFaculty = user?.role === "faculty";
   const currentUser = {
     ...user,
-    name: isFaculty ? (user?.name || "Dr. Arjun Mehta") : (profileState?.name || user?.name || "Hamid Rza"),
-    subtitle: isFaculty ? (user?.subtitle || "Faculty • Computer Science") : (profileState?.headline || user?.subtitle || "B.Tech • 7th Sem"),
-    headline: isFaculty ? (user?.subtitle || "Faculty • Computer Science") : (profileState?.headline || "Full Stack Engineer & Open Source Builder"),
-    username: isFaculty ? "@arjunmehta" : (profileState?.username || "@hamidrza"),
-    avatar: isFaculty ? (user?.avatar || "/assets/profile/dr-arjun-mehta.jpg") : (profileState?.avatar || user?.avatar || "/assets/profile/avatar.jpg"),
-    id: isFaculty ? "fac_arjun_mehta" : (profileState?.id || "student-1"),
+    name: isFaculty
+      ? (authUser?.name || user?.name || "Dr. Arjun Mehta")
+      : (authUser?.name || profileState?.name || user?.name || "Hamid Rza"),
+    subtitle: isFaculty
+      ? (authUser?.designation || user?.subtitle || "Faculty • Computer Science")
+      : (profileState?.headline || user?.subtitle || "B.Tech • 7th Sem"),
+    headline: isFaculty
+      ? (authUser?.designation || user?.subtitle || "Faculty • Computer Science")
+      : (profileState?.headline || "Full Stack Engineer & Open Source Builder"),
+    username: isFaculty
+      ? `@${(authUser?.name || "arjunmehta").toLowerCase().replace(/[^a-z0-9]/g, "")}`
+      : (profileState?.username || "@hamidrza"),
+    avatar: isFaculty
+      ? (authUser?.avatar || user?.avatar || "/assets/profile/dr-arjun-mehta.jpg")
+      : (profileState?.avatar || authUser?.avatar || user?.avatar || "/assets/profile/avatar.jpg"),
+    id: isFaculty ? (authUser?.id || "fac_arjun_mehta") : (profileState?.id || "student-1"),
   };
 
   return (

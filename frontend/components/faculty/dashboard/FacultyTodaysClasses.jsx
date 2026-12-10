@@ -72,7 +72,7 @@ export default function FacultyTodaysClasses() {
         {classes.map((cls) => (
           <Link
             key={cls.id}
-            href={`/faculty/classes/${cls.id}`}
+            href={`/faculty/classes?class=${cls.id}`}
             className="py-3 sm:py-3.5 flex items-center justify-between gap-3 hover:bg-[#F7FBF9] dark:hover:bg-[#082A24]/60 px-2 rounded-xl transition-colors group cursor-pointer"
           >
             {/* Left: Time & Class Details */}

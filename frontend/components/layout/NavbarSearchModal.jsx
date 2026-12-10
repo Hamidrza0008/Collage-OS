@@ -15,6 +15,8 @@ import {
 import {
   COMMAND_CATEGORIES,
   COMMAND_ITEMS,
+  FACULTY_COMMAND_CATEGORIES,
+  FACULTY_COMMAND_ITEMS,
   getRecentCommandIds,
   saveRecentCommandId,
   clearRecentCommandIds,
@@ -22,6 +24,7 @@ import {
 } from "./commandPaletteData";
 import { getStoredNotifications } from "@/components/notifications/notificationData";
 import { getSavedItems } from "@/components/saved/savedItemsStore";
+import { useAuth } from "@/components/providers/AuthProvider";
 
 // Highlight matched characters in label
 function HighlightMatch({ text, query }) {
@@ -54,6 +57,11 @@ function HighlightMatch({ text, query }) {
 export default function NavbarSearchModal({ isOpen, onClose }) {
   const router = useRouter();
   const pathname = usePathname();
+  const { user } = useAuth();
+  const isFaculty = Boolean(pathname?.startsWith("/faculty") || (user?.role && user.role !== "student"));
+
+  const activeCategories = isFaculty ? FACULTY_COMMAND_CATEGORIES : COMMAND_CATEGORIES;
+  const activeCommandPool = isFaculty ? FACULTY_COMMAND_ITEMS : COMMAND_ITEMS;
 
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
@@ -89,15 +97,14 @@ export default function NavbarSearchModal({ isOpen, onClose }) {
 
   useEffect(() => {
     if (isOpen) {
-      setQuery("");
-      setActiveCategory("all");
-      setSelectedIndex(0);
-      syncRecent();
-      syncCounts();
-
       const timer = setTimeout(() => {
+        setQuery("");
+        setActiveCategory("all");
+        setSelectedIndex(0);
+        syncRecent();
+        syncCounts();
         inputRef.current?.focus();
-      }, 40);
+      }, 20);
       return () => clearTimeout(timer);
     }
   }, [isOpen, syncRecent, syncCounts]);
@@ -120,23 +127,23 @@ export default function NavbarSearchModal({ isOpen, onClose }) {
     if (query.trim()) return [];
     const contextualIds = getContextualCommandIds(pathname);
     return contextualIds
-      .map((id) => COMMAND_ITEMS.find((item) => item.id === id))
+      .map((id) => activeCommandPool.find((item) => item.id === id))
       .filter(Boolean);
-  }, [pathname, query]);
+  }, [pathname, query, activeCommandPool]);
 
   // Recent command objects
   const recentCommands = useMemo(() => {
     if (query.trim()) return [];
     return recentIds
-      .map((id) => COMMAND_ITEMS.find((item) => item.id === id))
+      .map((id) => activeCommandPool.find((item) => item.id === id))
       .filter(Boolean);
-  }, [recentIds, query]);
+  }, [recentIds, query, activeCommandPool]);
 
   // Filter commands by query and category
   const filteredCommands = useMemo(() => {
     const q = query.trim().toLowerCase();
 
-    return COMMAND_ITEMS.filter((item) => {
+    return activeCommandPool.filter((item) => {
       // Category filter
       if (activeCategory !== "all" && item.category !== activeCategory) {
         return false;
@@ -152,7 +159,7 @@ export default function NavbarSearchModal({ isOpen, onClose }) {
 
       return matchLabel || matchDesc || matchGroup || matchKeywords;
     });
-  }, [query, activeCategory]);
+  }, [query, activeCategory, activeCommandPool]);
 
   // Build flat selectable items array for keyboard navigation
   const selectableItems = useMemo(() => {
@@ -196,26 +203,21 @@ export default function NavbarSearchModal({ isOpen, onClose }) {
     return items;
   }, [query, activeCategory, contextualCommands, recentCommands, filteredCommands]);
 
-  // Ensure selectedIndex is within bounds when list changes
-  useEffect(() => {
-    setSelectedIndex((prev) => {
-      if (selectableItems.length === 0) return 0;
-      if (prev >= selectableItems.length) return selectableItems.length - 1;
-      return prev;
-    });
-  }, [selectableItems.length]);
+  // Derive clamped selectedIndex during render
+  const safeSelectedIndex =
+    selectableItems.length === 0 ? 0 : Math.min(selectedIndex, selectableItems.length - 1);
 
   // Scroll selected element into view
   useEffect(() => {
     if (!isOpen || selectableItems.length === 0) return;
-    const currentItem = selectableItems[selectedIndex];
+    const currentItem = selectableItems[safeSelectedIndex];
     if (!currentItem) return;
 
     const el = document.getElementById(`cmd-item-${currentItem.id}`);
     if (el) {
       el.scrollIntoView({ block: "nearest" });
     }
-  }, [selectedIndex, selectableItems, isOpen]);
+  }, [safeSelectedIndex, selectableItems, isOpen]);
 
   // Command selection handler
   const handleExecute = useCallback(
@@ -224,7 +226,11 @@ export default function NavbarSearchModal({ isOpen, onClose }) {
 
       if (item.type === "handoff") {
         onClose();
-        router.push(`/student/search?q=${encodeURIComponent(item.query)}`);
+        if (isFaculty) {
+          router.push(`/faculty/students?q=${encodeURIComponent(item.query)}`);
+        } else {
+          router.push(`/student/search?q=${encodeURIComponent(item.query)}`);
+        }
         return;
       }
 
@@ -238,7 +244,7 @@ export default function NavbarSearchModal({ isOpen, onClose }) {
         }
       }
     },
-    [onClose, router, syncRecent]
+    [onClose, router, syncRecent, isFaculty]
   );
 
   // Clear recent commands handler
@@ -270,8 +276,8 @@ export default function NavbarSearchModal({ isOpen, onClose }) {
         );
       } else if (e.key === "Enter") {
         e.preventDefault();
-        if (selectableItems.length > 0 && selectableItems[selectedIndex]) {
-          handleExecute(selectableItems[selectedIndex]);
+        if (selectableItems.length > 0 && selectableItems[safeSelectedIndex]) {
+          handleExecute(selectableItems[safeSelectedIndex]);
         }
       } else if (e.key === "Tab") {
         // Simple focus trap: prevent focus from leaking outside dialog
@@ -294,7 +300,7 @@ export default function NavbarSearchModal({ isOpen, onClose }) {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, selectableItems, selectedIndex, handleExecute, onClose]);
+  }, [isOpen, selectableItems, safeSelectedIndex, handleExecute, onClose]);
 
   if (!isOpen) return null;
 
@@ -356,7 +362,7 @@ export default function NavbarSearchModal({ isOpen, onClose }) {
 
         {/* Category Filter Chips */}
         <div className="flex items-center gap-1.5 px-3 py-2 border-b border-[#E8F1ED]/80 dark:border-[#10372F]/80 bg-[#F7FBF9]/60 dark:bg-[#082A24]/40 overflow-x-auto no-scrollbar">
-          {COMMAND_CATEGORIES.map((cat) => {
+          {activeCategories.map((cat) => {
             const isActive = activeCategory === cat.id;
             return (
               <button
@@ -390,7 +396,7 @@ export default function NavbarSearchModal({ isOpen, onClose }) {
             <div
               id="cmd-item-handoff-global-search"
               role="option"
-              aria-selected={selectedIndex === 0}
+              aria-selected={safeSelectedIndex === 0}
               onClick={() =>
                 handleExecute({
                   type: "handoff",
@@ -400,7 +406,7 @@ export default function NavbarSearchModal({ isOpen, onClose }) {
               }
               onMouseEnter={() => setSelectedIndex(0)}
               className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl cursor-pointer transition-all border ${
-                selectedIndex === 0
+                safeSelectedIndex === 0
                   ? "bg-emerald-100/90 dark:bg-[#08352C] text-emerald-950 dark:text-emerald-100 border-[#159B72] dark:border-[#20D39B] shadow-xs"
                   : "bg-emerald-50/70 dark:bg-[#082A24]/50 text-emerald-900 dark:text-emerald-200 border-emerald-200/80 dark:border-emerald-800/40 hover:bg-emerald-100/80"
               }`}
@@ -410,7 +416,9 @@ export default function NavbarSearchModal({ isOpen, onClose }) {
                   <Search className="w-3.5 h-3.5" />
                 </div>
                 <div className="truncate text-xs">
-                  <span className="font-semibold">Search all of College OS for </span>
+                  <span className="font-semibold">
+                    {isFaculty ? "Search Student Profiles for " : "Search all of College OS for "}
+                  </span>
                   <span className="font-bold underline decoration-emerald-400">
                     &ldquo;{query.trim()}&rdquo;
                   </span>
@@ -418,7 +426,7 @@ export default function NavbarSearchModal({ isOpen, onClose }) {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="text-[10px] uppercase font-bold text-emerald-700 dark:text-emerald-300 tracking-wider px-1.5 py-0.5 rounded bg-emerald-200/60 dark:bg-emerald-900/40">
-                  Global Search
+                  {isFaculty ? "Student Directory" : "Global Search"}
                 </span>
                 <CornerDownLeft className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               </div>
@@ -440,7 +448,7 @@ export default function NavbarSearchModal({ isOpen, onClose }) {
                   const selectableIdx = selectableItems.findIndex(
                     (it) => it.type === "command" && it.id === `ctx-${item.id}`
                   );
-                  const isSelected = selectedIndex === selectableIdx;
+                  const isSelected = safeSelectedIndex === selectableIdx;
                   return (
                     <CommandRow
                       key={`ctx-${item.id}`}
@@ -483,7 +491,7 @@ export default function NavbarSearchModal({ isOpen, onClose }) {
                   const selectableIdx = selectableItems.findIndex(
                     (it) => it.type === "command" && it.id === `rec-${item.id}`
                   );
-                  const isSelected = selectedIndex === selectableIdx;
+                  const isSelected = safeSelectedIndex === selectableIdx;
                   return (
                     <CommandRow
                       key={`rec-${item.id}`}
@@ -525,13 +533,19 @@ export default function NavbarSearchModal({ isOpen, onClose }) {
                     onClick={() => {
                       onClose();
                       router.push(
-                        `/student/search?q=${encodeURIComponent(query.trim())}`
+                        isFaculty
+                          ? `/faculty/students?q=${encodeURIComponent(query.trim())}`
+                          : `/student/search?q=${encodeURIComponent(query.trim())}`
                       );
                     }}
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#159B72] hover:bg-[#087A5B] text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
                   >
                     <Search className="w-3.5 h-3.5" />
-                    <span>Search all of College OS for &ldquo;{query}&rdquo;</span>
+                    <span>
+                      {isFaculty
+                        ? `Search Student Directory for “${query}”`
+                        : `Search all of College OS for “${query}”`}
+                    </span>
                   </button>
                 </div>
               );
@@ -546,7 +560,7 @@ export default function NavbarSearchModal({ isOpen, onClose }) {
                   const selectableIdx = selectableItems.findIndex(
                     (it) => it.type === "command" && it.command?.id === item.id
                   );
-                  const isSelected = selectedIndex === selectableIdx;
+                  const isSelected = safeSelectedIndex === selectableIdx;
 
                   return (
                     <CommandRow

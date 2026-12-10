@@ -15,6 +15,9 @@ import {
   ChevronRight,
   ExternalLink,
   Pencil,
+  Calendar,
+  CheckSquare,
+  Award,
 } from "lucide-react";
 import { useTheme } from "../providers/ThemeProvider";
 import { useAuth } from "../providers/AuthProvider";
@@ -222,6 +225,45 @@ export default function UserProfileDropdown({
               <div className="flex items-center gap-2.5">
                 <Bell className="w-4 h-4 text-[#159B72] dark:text-[#20D39B]" />
                 <span className="font-medium">Department Notices</span>
+              </div>
+              <ChevronRight className="w-3.5 h-3.5 opacity-40 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+            </Link>
+
+            <Link
+              href="/faculty/timetable"
+              role="menuitem"
+              onClick={onClose}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-[#36594C] dark:text-[#B5CCC5] hover:text-[#0B3024] dark:hover:text-[#F1FAF6] hover:bg-[#F7FBF9] dark:hover:bg-[#082A24] transition-colors group"
+            >
+              <div className="flex items-center gap-2.5">
+                <Calendar className="w-4 h-4 text-[#159B72] dark:text-[#20D39B]" />
+                <span className="font-medium">Teaching Timetable</span>
+              </div>
+              <ChevronRight className="w-3.5 h-3.5 opacity-40 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+            </Link>
+
+            <Link
+              href="/faculty/attendance"
+              role="menuitem"
+              onClick={onClose}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-[#36594C] dark:text-[#B5CCC5] hover:text-[#0B3024] dark:hover:text-[#F1FAF6] hover:bg-[#F7FBF9] dark:hover:bg-[#082A24] transition-colors group"
+            >
+              <div className="flex items-center gap-2.5">
+                <CheckSquare className="w-4 h-4 text-[#159B72] dark:text-[#20D39B]" />
+                <span className="font-medium">Attendance Roll-Call</span>
+              </div>
+              <ChevronRight className="w-3.5 h-3.5 opacity-40 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+            </Link>
+
+            <Link
+              href="/faculty/marks"
+              role="menuitem"
+              onClick={onClose}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-[#36594C] dark:text-[#B5CCC5] hover:text-[#0B3024] dark:hover:text-[#F1FAF6] hover:bg-[#F7FBF9] dark:hover:bg-[#082A24] transition-colors group"
+            >
+              <div className="flex items-center gap-2.5">
+                <Award className="w-4 h-4 text-[#159B72] dark:text-[#20D39B]" />
+                <span className="font-medium">Marks &amp; Results</span>
               </div>
               <ChevronRight className="w-3.5 h-3.5 opacity-40 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
             </Link>

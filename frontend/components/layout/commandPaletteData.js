@@ -22,6 +22,10 @@ import {
   ExternalLink,
   UserCheck,
   BellRing,
+  CheckSquare,
+  Megaphone,
+  Folder,
+  Users,
 } from "lucide-react";
 
 export const COMMAND_CATEGORIES = [
@@ -32,6 +36,147 @@ export const COMMAND_CATEGORIES = [
   { id: "career", label: "Career" },
   { id: "campus", label: "Campus" },
   { id: "account", label: "Account" },
+];
+
+export const FACULTY_COMMAND_CATEGORIES = [
+  { id: "all", label: "All" },
+  { id: "navigate", label: "Navigate" },
+  { id: "academic", label: "Teaching & Grading" },
+  { id: "campus", label: "Campus & Notices" },
+  { id: "account", label: "Account" },
+];
+
+export const FACULTY_COMMAND_ITEMS = [
+  {
+    id: "fac-nav-dashboard",
+    label: "Faculty Dashboard",
+    description: "Today's classes, pending grading tasks, and class overview",
+    group: "Navigate",
+    category: "navigate",
+    icon: Home,
+    route: "/faculty",
+    keywords: ["dashboard", "home", "faculty", "overview"],
+    shortcut: "G H",
+  },
+  {
+    id: "fac-nav-classes",
+    label: "My Assigned Classes",
+    description: "Assigned subjects, batch rosters, and attendance summaries",
+    group: "Navigate",
+    category: "navigate",
+    icon: BookOpen,
+    route: "/faculty/classes",
+    keywords: ["classes", "subjects", "courses", "rosters", "dsa", "dbms"],
+    shortcut: "G C",
+  },
+  {
+    id: "fac-nav-timetable",
+    label: "Teaching Timetable",
+    description: "Weekly & daily lecture schedule and schedule change requests",
+    group: "Teaching & Grading",
+    category: "academic",
+    icon: Calendar,
+    route: "/faculty/timetable",
+    keywords: ["timetable", "schedule", "lectures", "weekly", "daily"],
+    shortcut: "G T",
+  },
+  {
+    id: "fac-nav-attendance",
+    label: "Attendance Roll-Call",
+    description: "Mark daily attendance, review trends, and export reports",
+    group: "Teaching & Grading",
+    category: "academic",
+    icon: CheckSquare,
+    route: "/faculty/attendance",
+    keywords: ["attendance", "roll call", "present", "absent", "late"],
+    shortcut: "G A",
+  },
+  {
+    id: "fac-nav-assignments",
+    label: "Assignments & Grading",
+    description: "Create assignments, inspect submissions, and evaluate students",
+    group: "Teaching & Grading",
+    category: "academic",
+    icon: ClipboardCheck,
+    route: "/faculty/assignments",
+    keywords: ["assignments", "grading", "evaluate", "submissions", "homework"],
+    shortcut: "G D",
+  },
+  {
+    id: "fac-nav-marks",
+    label: "Marks & Results",
+    description: "Enter internal/exam marks, compute grades, and publish results",
+    group: "Teaching & Grading",
+    category: "academic",
+    icon: Award,
+    route: "/faculty/marks",
+    keywords: ["marks", "grades", "results", "publish", "midsem", "endsem"],
+    shortcut: "G M",
+  },
+  {
+    id: "fac-nav-resources",
+    label: "Academic Resources",
+    description: "Upload notes, PYQs, syllabus PDFs, and share with batches",
+    group: "Teaching & Grading",
+    category: "academic",
+    icon: Folder,
+    route: "/faculty/resources",
+    keywords: ["resources", "notes", "pyq", "syllabus", "upload", "pdf"],
+    shortcut: "G R",
+  },
+  {
+    id: "fac-nav-notices",
+    label: "Notices & Announcements",
+    description: "Publish department circulars and class announcements",
+    group: "Campus & Notices",
+    category: "campus",
+    icon: Megaphone,
+    route: "/faculty/notices",
+    keywords: ["notices", "announcements", "circulars", "broadcast"],
+    shortcut: "G N",
+  },
+  {
+    id: "fac-nav-events",
+    label: "Campus Events",
+    description: "Browse workshops, technical fests, and institutional events",
+    group: "Campus & Notices",
+    category: "campus",
+    icon: Calendar,
+    route: "/faculty/events",
+    keywords: ["events", "workshops", "seminars", "calendar"],
+    shortcut: "G E",
+  },
+  {
+    id: "fac-nav-students",
+    label: "Student Profiles Directory",
+    description: "Search assigned students, skills, and technical projects",
+    group: "Campus & Notices",
+    category: "campus",
+    icon: Users,
+    route: "/faculty/students",
+    keywords: ["students", "directory", "profiles", "projects", "roll"],
+    shortcut: "G S",
+  },
+  {
+    id: "fac-nav-ai",
+    label: "Faculty Campus AI",
+    description: "Query class attendance, marks analytics, and department policies",
+    group: "Navigate",
+    category: "navigate",
+    icon: Sparkles,
+    route: "/faculty/campus-ai",
+    keywords: ["ai", "campus ai", "assistant", "analytics"],
+  },
+  {
+    id: "fac-acc-settings",
+    label: "Faculty Settings & Preferences",
+    description: "Manage theme, font, notification alerts, and security settings",
+    group: "Account",
+    category: "account",
+    icon: Settings,
+    route: "/faculty/settings",
+    keywords: ["settings", "preferences", "theme", "password", "security"],
+  },
 ];
 
 export const COMMAND_ITEMS = [
@@ -513,6 +658,19 @@ export function clearRecentCommandIds() {
 
 export function getContextualCommandIds(pathname = "") {
   if (!pathname) return [];
+
+  if (pathname.startsWith("/faculty")) {
+    if (pathname.startsWith("/faculty/attendance")) {
+      return ["fac-nav-classes", "fac-nav-timetable", "fac-nav-students"];
+    }
+    if (pathname.startsWith("/faculty/assignments")) {
+      return ["fac-nav-marks", "fac-nav-classes", "fac-nav-resources"];
+    }
+    if (pathname.startsWith("/faculty/marks")) {
+      return ["fac-nav-assignments", "fac-nav-attendance", "fac-nav-students"];
+    }
+    return ["fac-nav-attendance", "fac-nav-assignments", "fac-nav-marks", "fac-nav-notices"];
+  }
 
   if (pathname.startsWith("/student/projects")) {
     return ["action-search", "nav-feed", "nav-saved"];

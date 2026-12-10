@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   Calendar,
   Search,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 
 export default function AssignedClassesList() {
+  const router = useRouter();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedSemester, setSelectedSemester] = useState("all");
   const [selectedClassModal, setSelectedClassModal] = useState(null);
@@ -111,6 +113,21 @@ export default function AssignedClassesList() {
       },
     },
   ];
+
+  // Auto-open class modal when navigated via ?class=<id>
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (typeof window === "undefined") return;
+      const params = new URLSearchParams(window.location.search);
+      const classId = params.get("class");
+      if (classId) {
+        const matched = classes.find((c) => c.id === classId);
+        if (matched) setSelectedClassModal(matched);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Filter based on search input and semester
   const filteredClasses = classes.filter((cls) => {
@@ -398,20 +415,22 @@ export default function AssignedClassesList() {
                   <button
                     type="button"
                     onClick={() => {
-                      alert(`Opening Roll-Call Attendance for ${selectedClassModal.fullName}`);
+                      const clsId = selectedClassModal.id;
                       setSelectedClassModal(null);
+                      router.push(`/faculty/attendance?class=${clsId}`);
                     }}
-                    className="p-2.5 rounded-xl bg-[#E6F7F0] dark:bg-[#073629] text-[#159B72] dark:text-[#20D39B] font-bold text-center hover:opacity-90 transition-opacity"
+                    className="p-2.5 rounded-xl bg-[#E6F7F0] dark:bg-[#073629] text-[#159B72] dark:text-[#20D39B] font-bold text-center hover:opacity-90 transition-opacity cursor-pointer"
                   >
                     Mark Attendance
                   </button>
                   <button
                     type="button"
                     onClick={() => {
-                      alert(`Creating new assignment for ${selectedClassModal.fullName}`);
+                      const clsId = selectedClassModal.id;
                       setSelectedClassModal(null);
+                      router.push(`/faculty/assignments?create=1&class=${clsId}`);
                     }}
-                    className="p-2.5 rounded-xl bg-[#F1F8F5] dark:bg-[#082A24] text-[#0B3024] dark:text-[#F1FAF6] font-bold text-center hover:bg-[#E2EBE7] dark:hover:bg-[#0C382D] transition-colors"
+                    className="p-2.5 rounded-xl bg-[#F1F8F5] dark:bg-[#082A24] text-[#0B3024] dark:text-[#F1FAF6] font-bold text-center hover:bg-[#E2EBE7] dark:hover:bg-[#0C382D] transition-colors cursor-pointer"
                   >
                     Create Assignment
                   </button>
