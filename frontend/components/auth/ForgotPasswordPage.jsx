@@ -23,6 +23,7 @@ import AuthShell from "./AuthShell";
 import AuthCard from "./AuthCard";
 import AuthInput from "./AuthInput";
 import AuthStepper from "./AuthStepper";
+import { useAuth } from "../providers/AuthProvider";
 
 const DEMO_OTP = "849201";
 
@@ -35,6 +36,7 @@ const RESET_STEPS = [
 export default function ForgotPasswordPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { resetAccountPassword } = useAuth();
   const initialRole = searchParams.get("role") === "faculty" ? "faculty" : "student";
 
   // Flow State
@@ -203,7 +205,7 @@ export default function ForgotPasswordPage() {
   const allCriteriaMet = hasMinLength && hasUpperLower && hasNumber && hasSpecial;
   const passwordsMatch = password.length > 0 && password === confirmPassword;
 
-  const handleResetPassword = (e) => {
+  const handleResetPassword = async (e) => {
     e.preventDefault();
     const errs = {};
 
@@ -223,10 +225,17 @@ export default function ForgotPasswordPage() {
     setErrors({});
     setIsSubmitting(true);
 
+    await resetAccountPassword({
+      identifier,
+      email,
+      role,
+      newPassword: password,
+    });
+
     setTimeout(() => {
       setIsSubmitting(false);
       setIsSuccess(true);
-    }, 800);
+    }, 500);
   };
 
   const loginHref = role === "faculty" ? "/auth/faculty" : "/auth/student";

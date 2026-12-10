@@ -22,7 +22,7 @@ import { useAuth } from "../providers/AuthProvider";
 
 export default function StudentPasswordPage() {
   const router = useRouter();
-  const { activationState, setPasswordAndActivate, isLoading } = useAuth();
+  const { activationState, setPasswordAndActivate, loginWithGoogleDemo, isLoading } = useAuth();
 
   // Enforce flow state: Cannot jump directly to Step 3 without completing Step 1 & 2
   useEffect(() => {
@@ -284,10 +284,9 @@ export default function StudentPasswordPage() {
           {/* Continue with Google */}
           <button
             type="button"
-            onClick={() => {
-              alert("Google authentication can be linked to your verified account after setting your institutional password.");
-            }}
-            className="w-full h-10 sm:h-10.5 rounded-xl bg-white dark:bg-[#0A2A24] border border-[#D8E8E2] dark:border-[#16463D] hover:bg-[#F7FBF9] dark:hover:bg-[#0E352E] text-[#0B3024] dark:text-[#F1FAF6] font-semibold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer shadow-2xs"
+            disabled={isSubmitting || isLoading}
+            onClick={() => loginWithGoogleDemo("student")}
+            className="w-full h-10 sm:h-10.5 rounded-xl bg-white dark:bg-[#0A2A24] border border-[#D8E8E2] dark:border-[#16463D] hover:bg-[#F7FBF9] dark:hover:bg-[#0E352E] text-[#0B3024] dark:text-[#F1FAF6] font-semibold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer shadow-2xs disabled:opacity-60"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path

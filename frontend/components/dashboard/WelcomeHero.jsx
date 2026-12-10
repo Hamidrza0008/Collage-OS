@@ -1,11 +1,33 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Image from "next/image";
 import { Calendar, CloudSun, MapPin, Sparkles, Leaf } from "lucide-react";
 import { useTheme } from "../providers/ThemeProvider";
+import { useAuth } from "../providers/AuthProvider";
+import { loadProfileEditState } from "@/components/profile/edit/editProfileData";
 
 export default function WelcomeHero() {
   const { isDark } = useTheme();
+  const { user } = useAuth();
+  const [profileName, setProfileName] = useState("");
+
+  useEffect(() => {
+    const syncName = () => {
+      try {
+        const stored = loadProfileEditState();
+        if (stored?.name) setProfileName(stored.name);
+      } catch {
+        // Ignore
+      }
+    };
+    syncName();
+    window.addEventListener("college_os_profile_updated", syncName);
+    return () => window.removeEventListener("college_os_profile_updated", syncName);
+  }, []);
+
+  const fullName = user?.name || profileName || "Hamid Rza";
+  const firstName = fullName.split(" ")[0] || "Hamid";
 
   return (
     <div className="relative w-full rounded-2xl overflow-hidden shadow-xs border border-[#D8E8E2]/80 dark:border-[#16463D] transition-colors duration-200">
@@ -29,7 +51,7 @@ export default function WelcomeHero() {
         <div className="space-y-2.5 max-w-xl">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-              Good Morning, Hamid! <span className="inline-block">👋</span>
+              Good Morning, {firstName}! <span className="inline-block">👋</span>
             </h1>
             <p className="text-xs sm:text-[13px] text-emerald-100/90 font-normal mt-0.5">
               Keep going! Small steps every day lead to big results.

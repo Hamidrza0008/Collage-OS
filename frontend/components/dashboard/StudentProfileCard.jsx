@@ -1,17 +1,45 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useAuth } from "../providers/AuthProvider";
+import {
+  loadProfileEditState,
+  calculateProfileCompletion,
+} from "@/components/profile/edit/editProfileData";
 
 export default function StudentProfileCard() {
+  const { user } = useAuth();
+  const [profile, setProfile] = useState(null);
+
+  useEffect(() => {
+    const sync = () => {
+      try {
+        setProfile(loadProfileEditState());
+      } catch {
+        // Ignore
+      }
+    };
+    sync();
+    window.addEventListener("college_os_profile_updated", sync);
+    return () => window.removeEventListener("college_os_profile_updated", sync);
+  }, []);
+
+  const displayName = user?.name || profile?.name || "Hamid Rza";
+  const displayAvatar = profile?.avatar || user?.avatar || "/assets/layout/profile-avatar.jpg";
+  const displayBranch = profile?.academic?.branch || "CSE";
+  const displaySem = (user?.semester || profile?.academic?.semester || "7th Sem").replace("Semester", "Sem");
+  const completionPct = profile ? calculateProfileCompletion(profile).percentage : 85;
+
   return (
     <div className="p-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#06241F] border border-[#D8E8E2] dark:border-[#16463D] shadow-2xs space-y-2.5">
       {/* Student Profile Info */}
       <div className="flex items-center gap-3">
         <div className="relative w-10 h-10 rounded-full overflow-hidden border border-[#159B72]/30 dark:border-[#20D39B]/30 shrink-0">
           <Image
-            src="/assets/layout/profile-avatar.jpg"
-            alt="Hamid Rza"
+            src={displayAvatar}
+            alt={displayName}
             width={40}
             height={40}
             className="object-cover"
@@ -22,7 +50,7 @@ export default function StudentProfileCard() {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <h2 className="text-xs sm:text-[13px] font-bold text-[#0B3024] dark:text-[#F1FAF6] truncate leading-tight">
-              Hamid Rza
+              {displayName}
             </h2>
             <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9.5px] font-semibold bg-emerald-50 dark:bg-[#123F35] text-[#159B72] dark:text-[#20D39B] border border-[#159B72]/20">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -30,7 +58,7 @@ export default function StudentProfileCard() {
             </span>
           </div>
           <p className="text-[10.5px] text-[#658278] dark:text-[#789991] truncate mt-0.5">
-            B.Tech &bull; 7th Sem &bull; CSE
+            B.Tech &bull; {displaySem} &bull; {displayBranch}
           </p>
         </div>
       </div>
@@ -42,14 +70,14 @@ export default function StudentProfileCard() {
             Profile Completion
           </span>
           <span className="font-bold text-[#159B72] dark:text-[#20D39B]">
-            85%
+            {completionPct}%
           </span>
         </div>
 
         <div className="w-full h-1 bg-[#F1F8F5] dark:bg-[#0A2A24] rounded-full overflow-hidden">
           <div
             className="h-full bg-[#159B72] dark:bg-[#20D39B] rounded-full transition-all duration-500"
-            style={{ width: "85%" }}
+            style={{ width: `${completionPct}%` }}
           />
         </div>
 

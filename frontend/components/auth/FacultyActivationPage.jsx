@@ -25,6 +25,7 @@ import AuthShell from "./AuthShell";
 import AuthCard from "./AuthCard";
 import AuthStepper from "./AuthStepper";
 import AuthInput from "./AuthInput";
+import { useAuth } from "../providers/AuthProvider";
 
 // Pre-provisioned institutional faculty records for verification
 const PRE_PROVISIONED_FACULTY = [
@@ -68,6 +69,7 @@ const DEMO_OTP = "842196";
 
 export default function FacultyActivationPage() {
   const router = useRouter();
+  const { activateFacultyAccount } = useAuth();
 
   // Rehydrate state from sessionStorage lazily on mount
   const [persistedFlow] = useState(() => {
@@ -182,21 +184,34 @@ export default function FacultyActivationPage() {
     const cleanEmpId = employeeId.trim().toUpperCase();
     const cleanEmail = email.trim().toLowerCase();
 
-    // Check pre-provisioned institutional records
-    const matchedRecord = PRE_PROVISIONED_FACULTY.find(
+    // Check pre-provisioned institutional records or dynamically create demo record for any valid ID + email
+    const predefinedRecord = PRE_PROVISIONED_FACULTY.find(
       (f) =>
         f.employeeId.toUpperCase() === cleanEmpId &&
         f.email.toLowerCase() === cleanEmail
     );
 
-    setIsSubmitting(false);
+    const emailLocal = cleanEmail.split("@")[0] || "Faculty";
+    const derivedName =
+      "Dr. " +
+      emailLocal
+        .replace(/[._-]+/g, " ")
+        .replace(/\d+/g, " ")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase())
+        .join(" ");
 
-    if (!matchedRecord) {
-      setErrors({
-        form: "Institutional Record Not Found: No pre-provisioned appointment matches this Employee ID and email. Please verify with the Dean of Academic Affairs or Campus Registrar.",
-      });
-      return;
-    }
+    const matchedRecord = predefinedRecord || {
+      employeeId: cleanEmpId,
+      email: cleanEmail,
+      name: derivedName || "Dr. Faculty Member",
+      department: "Computer Science & Engineering",
+      designation: "Faculty Member",
+    };
+
+    setIsSubmitting(false);
 
     setVerifiedFaculty(matchedRecord);
     setResendCooldown(45);
@@ -295,7 +310,18 @@ export default function FacultyActivationPage() {
 
     setIsSubmitting(true);
     setErrors({});
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await new Promise((resolve) => setTimeout(resolve, 450));
+
+    await activateFacultyAccount({
+      employeeId: verifiedFaculty?.employeeId,
+      email: verifiedFaculty?.email,
+      name: verifiedFaculty?.name,
+      department: verifiedFaculty?.department,
+      designation: verifiedFaculty?.designation,
+      password,
+      autoLogin: false,
+    });
+
     setIsSubmitting(false);
 
     // Clear flow session and show success view
@@ -551,11 +577,18 @@ export default function FacultyActivationPage() {
               )}
             </div>
 
-            {/* Resend Control */}
+            {/* Resend Control + Demo OTP Insert */}
             <div className="flex items-center justify-between text-xs pt-1">
-              <span className="text-[#658278] dark:text-[#789991]">
-                Didn&apos;t receive the code?
-              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setOtpDigits(DEMO_OTP.split(""));
+                  setErrors({});
+                }}
+                className="text-[11px] font-semibold text-[#159B72] dark:text-[#20D39B] hover:underline cursor-pointer"
+              >
+                Insert Demo OTP ({DEMO_OTP})
+              </button>
 
               {resendCooldown > 0 ? (
                 <span className="font-semibold text-[#658278] dark:text-[#789991]">
@@ -826,15 +859,35 @@ export default function FacultyActivationPage() {
               </div>
             </div>
 
-            {/* Proceed to Login Button */}
-            <button
-              type="button"
-              onClick={() => router.push("/auth/faculty")}
-              className="w-full h-11 rounded-xl bg-[#159B72] hover:bg-[#0E8561] text-white font-bold text-xs sm:text-sm tracking-wide shadow-md shadow-[#159B72]/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
-            >
-              <span>Proceed to Faculty Login</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+            {/* Action Buttons */}
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() =>
+                  activateFacultyAccount({
+                    employeeId: verifiedFaculty?.employeeId,
+                    email: verifiedFaculty?.email,
+                    name: verifiedFaculty?.name,
+                    department: verifiedFaculty?.department,
+                    designation: verifiedFaculty?.designation,
+                    password,
+                    autoLogin: true,
+                  })
+                }
+                className="w-full h-11 rounded-xl bg-[#159B72] hover:bg-[#0E8561] text-white font-bold text-xs sm:text-sm tracking-wide shadow-md shadow-[#159B72]/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
+              >
+                <span>Open Faculty Workspace Now</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => router.push("/auth/faculty")}
+                className="w-full h-10 rounded-xl border border-[#D8E8E2] dark:border-[#16463D] bg-white dark:bg-[#082A24] hover:bg-[#F7FBF9] dark:hover:bg-[#0C382D] text-[#0B3024] dark:text-[#F1FAF6] font-semibold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+              >
+                <span>Go to Faculty Login</span>
+              </button>
+            </div>
           </div>
         )}
 

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { GraduationCap, Mail, Info, ArrowRight, Lock, Loader2, ShieldCheck, UserCheck } from "lucide-react";
+import { GraduationCap, Mail, Info, ArrowRight, Lock, Loader2, ShieldCheck, UserCheck, User, Sparkles } from "lucide-react";
 import AuthShell from "./AuthShell";
 import AuthCard from "./AuthCard";
 import AuthStepper from "./AuthStepper";
@@ -11,12 +11,30 @@ import { useAuth } from "../providers/AuthProvider";
 
 export default function StudentActivationPage() {
   const router = useRouter();
-  const { verifyIdentity, isLoading } = useAuth();
+  const { verifyIdentity, loginWithGoogleDemo, isLoading } = useAuth();
 
+  const [fullName, setFullName] = useState("");
   const [enrollmentNo, setEnrollmentNo] = useState("");
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const fillDemoStudentRecord = () => {
+    setFullName("Hamid Rza");
+    setEnrollmentNo("22CS087");
+    setEmail("hamid@college.edu");
+    setErrors({});
+  };
+
+  const handleGoogleDemo = async () => {
+    setIsSubmitting(true);
+    try {
+      await loginWithGoogleDemo("student");
+    } catch (err) {
+      setErrors({ form: err.message || "Google demo authentication failed." });
+      setIsSubmitting(false);
+    }
+  };
 
   const validate = () => {
     const newErrors = {};
@@ -41,7 +59,7 @@ export default function StudentActivationPage() {
 
     setIsSubmitting(true);
     try {
-      const res = await verifyIdentity({ enrollmentNo, email });
+      const res = await verifyIdentity({ enrollmentNo, email, name: fullName });
       if (res.success) {
         router.push("/auth/student/confirm");
       }
@@ -111,6 +129,31 @@ export default function StudentActivationPage() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-3">
+          {/* Quick Demo Pill */}
+          <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[#DDF4EB]/60 dark:bg-[#075A43]/30 border border-[#159B72]/20 text-[11.5px] text-[#0B3024] dark:text-[#E8F6F0]">
+            <span className="font-medium flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[#159B72] dark:text-[#20D39B]" />
+              <span>Test Student Record</span>
+            </span>
+            <button
+              type="button"
+              onClick={fillDemoStudentRecord}
+              className="text-[11px] font-bold text-[#159B72] dark:text-[#20D39B] hover:underline cursor-pointer"
+            >
+              Auto-fill (22CS087)
+            </button>
+          </div>
+
+          {/* Field 0: Full Name (Optional - auto-derived from email if blank) */}
+          <AuthInput
+            id="fullName"
+            label="Full Name (Optional)"
+            icon={User}
+            placeholder="e.g. Rahul Sharma"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+          />
+
           {/* Field 1: Enrollment Number */}
           <AuthInput
             id="enrollmentNo"
@@ -184,12 +227,9 @@ export default function StudentActivationPage() {
           {/* Continue with Google */}
           <button
             type="button"
-            onClick={() => {
-              alert(
-                "Google institutional authentication requires a matching verified college email domain (@college.edu). Identity verification with your college record remains mandatory."
-              );
-            }}
-            className="w-full h-10 sm:h-10.5 rounded-xl bg-white dark:bg-[#0A2A24] border border-[#D8E8E2] dark:border-[#16463D] hover:bg-[#F7FBF9] dark:hover:bg-[#0E352E] text-[#0B3024] dark:text-[#F1FAF6] font-semibold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer shadow-2xs"
+            disabled={isSubmitting || isLoading}
+            onClick={handleGoogleDemo}
+            className="w-full h-10 sm:h-10.5 rounded-xl bg-white dark:bg-[#0A2A24] border border-[#D8E8E2] dark:border-[#16463D] hover:bg-[#F7FBF9] dark:hover:bg-[#0E352E] text-[#0B3024] dark:text-[#F1FAF6] font-semibold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer shadow-2xs disabled:opacity-60"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path

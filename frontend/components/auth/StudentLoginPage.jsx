@@ -22,7 +22,7 @@ import { useAuth } from "../providers/AuthProvider";
 
 export default function StudentLoginPage() {
   const router = useRouter();
-  const { login, isLoading } = useAuth();
+  const { login, loginWithGoogleDemo, isLoading } = useAuth();
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -35,6 +35,17 @@ export default function StudentLoginPage() {
     setIdentifier("22CS087");
     setPassword("CollegeOS@2026");
     setErrors({});
+  };
+
+  const handleGoogleDemo = async () => {
+    setIsSubmitting(true);
+    setErrors({});
+    try {
+      await loginWithGoogleDemo("student");
+    } catch (err) {
+      setErrors({ form: err.message || "Google demo sign-in failed." });
+      setIsSubmitting(false);
+    }
   };
 
   const validate = () => {
@@ -108,6 +119,21 @@ export default function StudentLoginPage() {
         subtitle="Log in to access your dashboard, classes, notices and more."
         badge="Student Login"
       >
+        {/* Quick Demo Pill */}
+        <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[#DDF4EB]/60 dark:bg-[#075A43]/30 border border-[#159B72]/20 text-[11.5px] text-[#0B3024] dark:text-[#E8F6F0]">
+          <span className="font-medium flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-[#159B72] dark:text-[#20D39B]" />
+            Test Student Credentials
+          </span>
+          <button
+            type="button"
+            onClick={fillDemoStudent}
+            className="text-[11px] font-bold text-[#159B72] dark:text-[#20D39B] hover:underline cursor-pointer"
+          >
+            Auto-fill (22CS087)
+          </button>
+        </div>
+
         {errors.form && (
           <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-xs text-rose-700 dark:text-rose-300">
             {errors.form}
@@ -197,10 +223,9 @@ export default function StudentLoginPage() {
           {/* Continue with Google */}
           <button
             type="button"
-            onClick={() => {
-              alert("Google login must be linked to your verified college email domain.");
-            }}
-            className="w-full h-11 sm:h-12 rounded-xl bg-white dark:bg-[#0A2A24] border border-[#D8E8E2] dark:border-[#16463D] hover:bg-[#F7FBF9] dark:hover:bg-[#0E352E] text-[#0B3024] dark:text-[#F1FAF6] font-semibold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer shadow-2xs"
+            disabled={isSubmitting || isLoading}
+            onClick={handleGoogleDemo}
+            className="w-full h-11 sm:h-12 rounded-xl bg-white dark:bg-[#0A2A24] border border-[#D8E8E2] dark:border-[#16463D] hover:bg-[#F7FBF9] dark:hover:bg-[#0E352E] text-[#0B3024] dark:text-[#F1FAF6] font-semibold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer shadow-2xs disabled:opacity-60"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path

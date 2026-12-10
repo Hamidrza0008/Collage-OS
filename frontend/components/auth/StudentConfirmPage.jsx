@@ -46,6 +46,7 @@ export default function StudentConfirmPage() {
     activationState.skills || ["React", "Next.js", "JavaScript", "MongoDB"]
   );
   const [isEditingBio, setIsEditingBio] = useState(false);
+  const [isEditingSkills, setIsEditingSkills] = useState(false);
   const [newSkill, setNewSkill] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -325,7 +326,9 @@ export default function StudentConfirmPage() {
                   </span>
                   <button
                     type="button"
+                    onClick={() => setIsEditingSkills(!isEditingSkills)}
                     className="text-[#658278] hover:text-[#159B72] p-0.5 cursor-pointer"
+                    title="Edit skills"
                   >
                     <Edit2 className="w-3 h-3" />
                   </button>
@@ -334,12 +337,46 @@ export default function StudentConfirmPage() {
                   {skills.map((skill) => (
                     <span
                       key={skill}
-                      className="px-2 py-0.5 rounded-md bg-[#F1F8F5] dark:bg-[#092D25] text-[#0B3024] dark:text-[#D4EDE4] text-[10.5px] font-medium border border-[#D8E8E2] dark:border-[#16463D]"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F1F8F5] dark:bg-[#092D25] text-[#0B3024] dark:text-[#D4EDE4] text-[10.5px] font-medium border border-[#D8E8E2] dark:border-[#16463D]"
                     >
-                      {skill}
+                      <span>{skill}</span>
+                      {isEditingSkills && (
+                        <button
+                          type="button"
+                          onClick={() => removeSkill(skill)}
+                          className="text-rose-500 hover:text-rose-700 font-bold leading-none cursor-pointer ml-0.5"
+                          aria-label={`Remove ${skill}`}
+                        >
+                          ×
+                        </button>
+                      )}
                     </span>
                   ))}
                 </div>
+                {isEditingSkills && (
+                  <div className="mt-1.5 flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={newSkill}
+                      onChange={(e) => setNewSkill(e.target.value)}
+                      onKeyDown={addSkill}
+                      placeholder="Add skill & press Enter..."
+                      className="flex-1 p-1 rounded text-[11px] bg-[#F7FBF9] dark:bg-[#0A2A24] border border-[#D8E8E2] dark:border-[#16463D] text-[#0B3024] dark:text-[#F1FAF6] outline-hidden focus:border-[#159B72]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (newSkill.trim() && !skills.includes(newSkill.trim())) {
+                          setSkills([...skills, newSkill.trim()]);
+                          setNewSkill("");
+                        }
+                      }}
+                      className="px-2 py-1 rounded bg-[#159B72] text-white text-[10px] font-bold cursor-pointer"
+                    >
+                      Add
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>

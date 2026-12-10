@@ -56,10 +56,7 @@ export default function StaffLoginPage() {
 
     setIsSubmitting(true);
     try {
-      const res = await login({ identifier, password, role: "faculty" });
-      if (res.success) {
-        router.push("/faculty");
-      }
+      await login({ identifier, password, role: "faculty" });
     } catch (err) {
       setErrors({ form: err.message || "Failed to sign in. Please verify your staff credentials." });
     } finally {
