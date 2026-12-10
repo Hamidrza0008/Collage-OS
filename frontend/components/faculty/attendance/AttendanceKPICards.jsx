@@ -3,13 +3,20 @@
 import React from "react";
 import { Users, ShieldCheck, AlertTriangle, Calendar, ArrowUpRight, ArrowDownRight } from "lucide-react";
 
-export default function AttendanceKPICards() {
+export default function AttendanceKPICards({ classes = [] }) {
+  const totalStudents = classes.reduce((sum, c) => sum + (c.studentsCount || 0), 0) || 148;
+  const presentToday = classes.reduce((sum, c) => sum + (c.present || 0), 0) || 118;
+  const absentToday = Math.max(0, totalStudents - presentToday);
+  const avgPct = totalStudents > 0 ? Math.round((presentToday / totalStudents) * 100) : 80;
+  const presentPct = totalStudents > 0 ? ((presentToday / totalStudents) * 100).toFixed(1) : "79.7";
+  const absentPct = totalStudents > 0 ? ((absentToday / totalStudents) * 100).toFixed(1) : "20.3";
+
   const cards = [
     {
       id: "total_students",
       label: "Total Students",
       sublabel: "(Assigned Classes)",
-      count: "156",
+      count: String(totalStudents),
       trend: "12%",
       trendType: "up",
       trendText: "vs last month",
@@ -20,8 +27,8 @@ export default function AttendanceKPICards() {
       id: "present_today",
       label: "Present Today",
       sublabel: null,
-      count: "112",
-      percentage: "71.8%",
+      count: String(presentToday),
+      percentage: `${presentPct}%`,
       trend: "8%",
       trendType: "up",
       trendText: "vs last week",
@@ -32,8 +39,8 @@ export default function AttendanceKPICards() {
       id: "absent_today",
       label: "Absent Today",
       sublabel: null,
-      count: "44",
-      percentage: "28.2%",
+      count: String(absentToday),
+      percentage: `${absentPct}%`,
       trend: "5%",
       trendType: "down",
       trendText: "vs last week",
@@ -44,7 +51,7 @@ export default function AttendanceKPICards() {
       id: "avg_attendance",
       label: "Avg. Attendance",
       sublabel: "(Assigned Classes)",
-      count: "82%",
+      count: `${avgPct}%`,
       trend: "6%",
       trendType: "up",
       trendText: "vs last month",

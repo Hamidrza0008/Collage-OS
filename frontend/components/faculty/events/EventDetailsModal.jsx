@@ -14,10 +14,12 @@ import {
   Check,
   Building,
 } from "lucide-react";
+import { downloadTextFile } from "../facultyStore";
 
-export default function EventDetailsModal({ isOpen, event, onClose }) {
+export default function EventDetailsModal({ isOpen, event, onClose, onToast }) {
   const [copied, setCopied] = useState(false);
   const [isRegistered, setIsRegistered] = useState(false);
+  const [addedToCalendar, setAddedToCalendar] = useState(false);
 
   if (!isOpen || !event) return null;
 
@@ -35,6 +37,28 @@ export default function EventDetailsModal({ isOpen, event, onClose }) {
 
   const handleRegister = () => {
     setIsRegistered(true);
+    if (onToast) onToast(`Registered for "${event.title}".`);
+  };
+
+  const handleAddToCalendar = () => {
+    const icsContent = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//College OS//Events//EN",
+      "BEGIN:VEVENT",
+      `SUMMARY:${event.title}`,
+      `DESCRIPTION:${event.description || ""}`,
+      `LOCATION:${event.location || "Campus"}`,
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+    downloadTextFile(
+      `${event.title.replace(/[^a-z0-9]/gi, "_")}.ics`,
+      icsContent,
+      "text/calendar;charset=utf-8;"
+    );
+    setAddedToCalendar(true);
+    if (onToast) onToast(`Calendar invite (.ics) downloaded for "${event.title}".`);
   };
 
   const getBadgeStyle = (badgeType) => {
@@ -199,11 +223,21 @@ export default function EventDetailsModal({ isOpen, event, onClose }) {
               )}
             </button>
             <button
-              onClick={() => alert("Added to calendar!")}
+              type="button"
+              onClick={handleAddToCalendar}
               className="px-3 py-1.5 rounded-lg border border-[#D8E6E0] dark:border-[#143E33] hover:bg-gray-100 dark:hover:bg-[#0A332A] text-xs font-medium text-[#0B3024] dark:text-[#E8F7F0] flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <CalendarPlus className="w-3.5 h-3.5" />
-              <span>Add to Calendar</span>
+              {addedToCalendar ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>Added (.ics)</span>
+                </>
+              ) : (
+                <>
+                  <CalendarPlus className="w-3.5 h-3.5" />
+                  <span>Add to Calendar</span>
+                </>
+              )}
             </button>
           </div>
 

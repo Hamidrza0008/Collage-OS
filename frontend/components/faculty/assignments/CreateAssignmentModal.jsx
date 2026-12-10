@@ -1,15 +1,30 @@
 "use client";
 
-import React, { useState } from "react";
-import { X, PlusCircle, Calendar, UploadCloud, Check } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { X, PlusCircle, Check } from "lucide-react";
 
-export default function CreateAssignmentModal({ isOpen, onClose, onCreated }) {
+const CLASS_ID_TO_LABEL = {
+  dsa: "DSA (CSE-301)",
+  webdev: "Web Dev (CSE-302)",
+  dbms: "DBMS (CSE-303)",
+  cn: "CN (CSE-304)",
+  os: "OS (CSE-305)",
+};
+
+export default function CreateAssignmentModal({ isOpen, onClose, onCreated, initialClassId }) {
   const [title, setTitle] = useState("");
   const [course, setCourse] = useState("DSA (CSE-301)");
   const [dueDate, setDueDate] = useState("2025-10-15");
   const [maxMarks, setMaxMarks] = useState("25");
   const [description, setDescription] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && initialClassId && CLASS_ID_TO_LABEL[initialClassId]) {
+      const timer = setTimeout(() => setCourse(CLASS_ID_TO_LABEL[initialClassId]), 0);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen, initialClassId]);
 
   if (!isOpen) return null;
 
@@ -21,10 +36,18 @@ export default function CreateAssignmentModal({ isOpen, onClose, onCreated }) {
     setTimeout(() => {
       setIsSubmitting(false);
       if (onCreated) {
-        onCreated(`Assignment "${title}" created successfully for ${course}!`);
+        onCreated({
+          title: title.trim(),
+          course,
+          dueDate,
+          maxMarks,
+          description: description.trim(),
+        });
       }
+      setTitle("");
+      setDescription("");
       onClose();
-    }, 500);
+    }, 350);
   };
 
   return (

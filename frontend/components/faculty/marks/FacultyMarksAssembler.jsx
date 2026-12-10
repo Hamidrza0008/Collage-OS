@@ -17,6 +17,7 @@ import {
 } from "./facultyMarksData";
 
 const STORAGE_KEY = "college_os_faculty_marks_v1";
+const LOCKED_STORAGE_KEY = "college_os_faculty_marks_locked_v1";
 
 export default function FacultyMarksAssembler() {
   const [selectedCourseId, setSelectedCourseId] = useState(ASSIGNED_COURSES[0].id);
@@ -25,7 +26,17 @@ export default function FacultyMarksAssembler() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [isPublishModalOpen, setIsPublishModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
-  const [lockedExams, setLockedExams] = useState({});
+  const [lockedExams, setLockedExams] = useState(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const stored = localStorage.getItem(LOCKED_STORAGE_KEY);
+        if (stored) return JSON.parse(stored);
+      } catch {
+        // Ignore
+      }
+    }
+    return {};
+  });
 
   // Keyed marks storage by `${courseId}_${examId}`
   const [rosterStore, setRosterStore] = useState(() => {
@@ -259,7 +270,17 @@ export default function FacultyMarksAssembler() {
 
   // Publish and Lock
   const handleConfirmPublish = () => {
-    setLockedExams((prev) => ({ ...prev, [activeStoreKey]: true }));
+    setLockedExams((prev) => {
+      const updated = { ...prev, [activeStoreKey]: true };
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(LOCKED_STORAGE_KEY, JSON.stringify(updated));
+        } catch {
+          // Ignore
+        }
+      }
+      return updated;
+    });
     showToast(`Assessment published and locked for ${activeCourse.code}!`);
   };
 

@@ -8,7 +8,7 @@ import EventsCalendarCard from "./EventsCalendarCard";
 import UpcomingEventsCard from "./UpcomingEventsCard";
 import EventDetailsModal from "./EventDetailsModal";
 import { INITIAL_FACULTY_EVENTS } from "./facultyEventsData";
-import { CheckCircle2, AlertCircle } from "lucide-react";
+import { CheckCircle2, AlertCircle, X } from "lucide-react";
 
 export default function FacultyEventsAssembler() {
   const [events] = useState(INITIAL_FACULTY_EVENTS);
@@ -22,8 +22,9 @@ export default function FacultyEventsAssembler() {
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Modal State
+  // Modal & Mobile Filter State
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
 
   // Toast Feedback
   const [toastMessage, setToastMessage] = useState(null);
@@ -163,7 +164,7 @@ export default function FacultyEventsAssembler() {
             upcomingCount={upcomingCount}
             ongoingCount={ongoingCount}
             pastCount={pastCount}
-            onOpenMobileFilter={() => {}}
+            onOpenMobileFilter={() => setIsMobileFilterOpen(true)}
           />
         </div>
 
@@ -199,11 +200,49 @@ export default function FacultyEventsAssembler() {
         </div>
       </div>
 
+      {/* Mobile Filter Drawer */}
+      {isMobileFilterOpen && (
+        <div
+          className="fixed inset-0 z-50 xl:hidden bg-black/50 backdrop-blur-xs flex justify-end"
+          onClick={() => setIsMobileFilterOpen(false)}
+        >
+          <div
+            className="w-full max-w-xs h-full bg-[#F7FBF9] dark:bg-[#031A16] p-4 overflow-y-auto space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[#0B3024] dark:text-[#F1FAF6]">Filters</h3>
+              <button
+                type="button"
+                onClick={() => setIsMobileFilterOpen(false)}
+                className="p-1.5 rounded-lg text-[#658278] hover:text-[#0B3024] dark:hover:text-[#F1FAF6]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <EventsFilterSidebar
+              selectedType={selectedType}
+              onTypeChange={(v) => {
+                handleTypeChange(v);
+                setIsMobileFilterOpen(false);
+              }}
+              dateRange={dateRange}
+              onDateRangeChange={handleDateRangeChange}
+              locationFilter={locationFilter}
+              onLocationChange={handleLocationChange}
+              formatFilter={formatFilter}
+              onFormatChange={handleFormatChange}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Event Details Modal */}
       <EventDetailsModal
         isOpen={!!selectedEvent}
         event={selectedEvent}
         onClose={() => setSelectedEvent(null)}
+        onToast={(msg) => showToast(msg)}
       />
 
       {/* Toast Notification */}

@@ -3,7 +3,12 @@
 import React from "react";
 import { Zap, PlusCircle, CheckSquare, Layers, Download, ChevronRight } from "lucide-react";
 
-export default function AssignmentsQuickActions({ onCreateNewClick }) {
+export default function AssignmentsQuickActions({
+  onCreateNewClick,
+  onViewSubmissionsClick,
+  onManageAllClick,
+  onDownloadReportsClick,
+}) {
   const actions = [
     {
       id: "create",
@@ -15,19 +20,19 @@ export default function AssignmentsQuickActions({ onCreateNewClick }) {
       id: "view",
       title: "View Submissions",
       icon: CheckSquare,
-      onClick: () => alert("View Submissions: Filter by class to grade submitted student files."),
+      onClick: onViewSubmissionsClick,
     },
     {
       id: "manage",
       title: "Manage All Assignments",
       icon: Layers,
-      onClick: () => alert("Manage All Assignments: Edit dates, maximum scores, and rubrics."),
+      onClick: onManageAllClick,
     },
     {
       id: "download",
-      title: "Download Reports",
+      title: "Download Reports (CSV)",
       icon: Download,
-      onClick: () => alert("Download Reports: Exporting CSV of assignment grades and evaluation metrics."),
+      onClick: onDownloadReportsClick,
     },
   ];
 

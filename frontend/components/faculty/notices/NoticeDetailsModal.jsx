@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { downloadTextFile } from "../facultyStore";
 import {
   X,
   Megaphone,
@@ -248,7 +249,12 @@ export default function NoticeDetailsModal({
 
               <button
                 type="button"
-                onClick={() => alert(`Simulated download for: ${notice.attachment.name}`)}
+                onClick={() => {
+                  downloadTextFile(
+                    notice.attachment.name || "notice_attachment.txt",
+                    `${notice.title}\n\n${notice.content || notice.description}\n\nIssued by: ${notice.author || "Faculty"}\nDate: ${notice.date}`
+                  );
+                }}
                 className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />

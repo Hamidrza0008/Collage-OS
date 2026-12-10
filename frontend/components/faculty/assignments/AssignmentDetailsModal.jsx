@@ -1,24 +1,68 @@
 "use client";
 
-import React, { useState } from "react";
-import { X, FileText, Download, CheckCircle2, Clock, Users } from "lucide-react";
-
-const SAMPLE_SUBMISSIONS = [
-  { roll: "22CS001", name: "Aarav Sharma", date: "Sep 17, 2025 • 08:30 PM", file: "aarav_dsa_sol.cpp", marks: "24/25", status: "Graded" },
-  { roll: "22CS002", name: "Ananya Verma", date: "Sep 17, 2025 • 11:15 PM", file: "ananya_arrays.zip", marks: "25/25", status: "Graded" },
-  { roll: "22CS003", name: "Arjun Reddy", date: "Sep 18, 2025 • 09:05 AM", file: "arjun_reddy_ps1.pdf", marks: "--/25", status: "Pending" },
-  { roll: "22CS005", name: "Chetan Gupta", date: "Sep 18, 2025 • 10:20 AM", file: "chetan_arrays.cpp", marks: "--/25", status: "Pending" },
-  { roll: "22CS006", name: "Dev Patel", date: "Sep 18, 2025 • 11:00 AM", file: "dev_dsa_submission.zip", marks: "--/25", status: "Pending" },
-];
+import React, { useState, useEffect } from "react";
+import { X, FileText, Download, Check } from "lucide-react";
+import {
+  getSubmissionsForAssignment,
+  gradeStudentSubmission,
+  downloadTextFile,
+} from "../facultyStore";
 
 export default function AssignmentDetailsModal({ assignment, onClose, onToast }) {
-  const [submissions, setSubmissions] = useState(SAMPLE_SUBMISSIONS);
+  const [submissions, setSubmissions] = useState([]);
+  const [evaluatingRoll, setEvaluatingRoll] = useState(null);
+  const [gradeInput, setGradeInput] = useState("");
+  const [feedbackInput, setFeedbackInput] = useState("");
+
+  const maxMarks = assignment?.maxMarks || 25;
+
+  useEffect(() => {
+    if (!assignment?.id) return;
+    const timer = setTimeout(() => {
+      setSubmissions(getSubmissionsForAssignment(assignment.id, maxMarks));
+      setEvaluatingRoll(null);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [assignment?.id, maxMarks]);
 
   if (!assignment) return null;
 
-  const handleDownloadAll = () => {
+  const handleOpenEvaluator = (sub) => {
+    setEvaluatingRoll(sub.roll);
+    setGradeInput(sub.score !== "" && sub.score !== undefined ? String(sub.score) : String(maxMarks - 2));
+    setFeedbackInput(sub.feedback || "Good implementation and clean structure.");
+  };
+
+  const handleSaveEvaluation = (roll) => {
+    const numeric = Math.max(0, Math.min(maxMarks, Number(gradeInput) || 0));
+    const updated = gradeStudentSubmission(assignment.id, roll, numeric, feedbackInput.trim(), maxMarks);
+    setSubmissions(updated);
+    setEvaluatingRoll(null);
     if (onToast) {
-      onToast(`Downloading all submissions for "${assignment.title}" (.zip)`);
+      onToast(`Saved grade ${numeric}/${maxMarks} for ${roll}.`);
+    }
+  };
+
+  const handleDownloadAll = () => {
+    const header = "Roll,Student Name,Submitted At,File,Status,Score,Feedback";
+    const rows = submissions.map((s) =>
+      [
+        s.roll,
+        `"${s.name}"`,
+        `"${s.date}"`,
+        `"${s.file}"`,
+        s.status,
+        `"${s.marks}"`,
+        `"${(s.feedback || "").replace(/"/g, '""')}"`,
+      ].join(",")
+    );
+    downloadTextFile(
+      `${assignment.title.replace(/[^a-z0-9]/gi, "_")}_submissions.csv`,
+      [header, ...rows].join("\n"),
+      "text/csv;charset=utf-8;"
+    );
+    if (onToast) {
+      onToast(`Exported submissions report for "${assignment.title}".`);
     }
   };
 
@@ -104,43 +148,82 @@ export default function AssignmentDetailsModal({ assignment, onClose, onToast })
 
             <div className="divide-y divide-[#F0F5F2] dark:divide-[#0E352E] border border-[#E2EBE7] dark:border-[#10372F] rounded-xl overflow-hidden bg-white dark:bg-[#06241F]">
               {submissions.map((sub) => (
-                <div
-                  key={sub.roll}
-                  className="p-2.5 flex items-center justify-between gap-3 hover:bg-[#F7FBF9] dark:hover:bg-[#082A24]/60 transition-colors"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-[#658278] text-[11px]">
-                        {sub.roll}
-                      </span>
-                      <span className="font-bold text-[#0B3024] dark:text-[#F1FAF6] truncate">
-                        {sub.name}
+                <div key={sub.roll} className="p-2.5 hover:bg-[#F7FBF9] dark:hover:bg-[#082A24]/60 transition-colors">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-[#658278] text-[11px]">
+                          {sub.roll}
+                        </span>
+                        <span className="font-bold text-[#0B3024] dark:text-[#F1FAF6] truncate">
+                          {sub.name}
+                        </span>
+                      </div>
+                      <span className="text-[10.5px] text-[#658278] dark:text-[#789991] block mt-0.5 truncate">
+                        {sub.file} • {sub.date}
                       </span>
                     </div>
-                    <span className="text-[10.5px] text-[#658278] dark:text-[#789991] block mt-0.5 truncate">
-                      {sub.file} • {sub.date}
-                    </span>
+
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          sub.status === "Graded"
+                            ? "bg-[#E6F7F0] text-[#159B72] dark:bg-[#073629] dark:text-[#20D39B]"
+                            : "bg-[#FFF4E5] text-[#EA580C] dark:bg-[#3D2509] dark:text-[#FB923C]"
+                        }`}
+                      >
+                        {sub.status === "Graded" ? `Score: ${sub.marks}` : "Pending Evaluation"}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          evaluatingRoll === sub.roll ? setEvaluatingRoll(null) : handleOpenEvaluator(sub)
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-[#159B72] hover:bg-[#0E8561] text-white text-[10.5px] font-bold cursor-pointer"
+                      >
+                        {evaluatingRoll === sub.roll ? "Cancel" : sub.status === "Graded" ? "Edit Grade" : "Evaluate"}
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        sub.status === "Graded"
-                          ? "bg-[#E6F7F0] text-[#159B72] dark:bg-[#073629] dark:text-[#20D39B]"
-                          : "bg-[#FFF4E5] text-[#EA580C] dark:bg-[#3D2509] dark:text-[#FB923C]"
-                      }`}
-                    >
-                      {sub.status === "Graded" ? `Score: ${sub.marks}` : "Pending Evaluation"}
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={() => alert(`Opening evaluator for ${sub.name} (${sub.roll})`)}
-                      className="px-2.5 py-1 rounded-lg bg-[#159B72] hover:bg-[#0E8561] text-white text-[10.5px] font-bold cursor-pointer"
-                    >
-                      Evaluate
-                    </button>
-                  </div>
+                  {evaluatingRoll === sub.roll && (
+                    <div className="mt-2.5 p-3 rounded-xl bg-[#F0FAF5] dark:bg-[#082A24] border border-[#159B72]/30 flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
+                      <div className="w-full sm:w-28">
+                        <label className="text-[10px] font-bold text-[#0B3024] dark:text-[#F1FAF6] block mb-1">
+                          Marks (/{maxMarks})
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          max={maxMarks}
+                          value={gradeInput}
+                          onChange={(e) => setGradeInput(e.target.value)}
+                          className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-[#06241F] border border-[#D8E8E2] dark:border-[#16463D] text-xs font-bold text-[#0B3024] dark:text-[#F1FAF6] outline-hidden focus:border-[#159B72]"
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <label className="text-[10px] font-bold text-[#0B3024] dark:text-[#F1FAF6] block mb-1">
+                          Evaluator Feedback
+                        </label>
+                        <input
+                          type="text"
+                          value={feedbackInput}
+                          onChange={(e) => setFeedbackInput(e.target.value)}
+                          placeholder="Enter brief grading remark..."
+                          className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-[#06241F] border border-[#D8E8E2] dark:border-[#16463D] text-xs text-[#0B3024] dark:text-[#F1FAF6] outline-hidden focus:border-[#159B72]"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleSaveEvaluation(sub.roll)}
+                        className="h-8 px-3 rounded-lg bg-[#159B72] hover:bg-[#0E8561] text-white text-xs font-bold flex items-center justify-center gap-1 cursor-pointer shrink-0"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Save Grade</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

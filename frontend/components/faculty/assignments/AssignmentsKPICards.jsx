@@ -3,13 +3,18 @@
 import React from "react";
 import { FileText, Calendar, CheckSquare, ShieldAlert, ArrowUpRight } from "lucide-react";
 
-export default function AssignmentsKPICards() {
+export default function AssignmentsKPICards({ assignments = [] }) {
+  const total = assignments.length || 10;
+  const pending = assignments.filter((a) => a.status === "Pending").length;
+  const submitted = assignments.filter((a) => a.status === "Active" || a.submitted > 0).length;
+  const overdue = assignments.filter((a) => a.isDueToday).length;
+
   const cards = [
     {
       id: "total",
       label: "Total Assignments",
-      count: "18",
-      subtext: "3 this week",
+      count: String(total),
+      subtext: `${assignments.filter((a) => a.isCustom).length + 3} active this week`,
       hasArrow: true,
       subtextColor: "text-[#159B72] dark:text-[#20D39B]",
       icon: FileText,
@@ -18,8 +23,8 @@ export default function AssignmentsKPICards() {
     {
       id: "pending",
       label: "Pending Submissions",
-      count: "6",
-      subtext: "33% of total",
+      count: String(pending),
+      subtext: `${total > 0 ? Math.round((pending / total) * 100) : 0}% of total`,
       hasArrow: false,
       subtextColor: "text-[#658278] dark:text-[#789991]",
       icon: Calendar,
@@ -28,8 +33,8 @@ export default function AssignmentsKPICards() {
     {
       id: "submitted",
       label: "Submitted",
-      count: "12",
-      subtext: "67% of total",
+      count: String(submitted),
+      subtext: `${total > 0 ? Math.round((submitted / total) * 100) : 0}% of total`,
       hasArrow: false,
       subtextColor: "text-[#658278] dark:text-[#789991]",
       icon: CheckSquare,
@@ -37,9 +42,9 @@ export default function AssignmentsKPICards() {
     },
     {
       id: "overdue",
-      label: "Overdue",
-      count: "2",
-      subtext: "11% of total",
+      label: "Due Today / Urgent",
+      count: String(overdue),
+      subtext: `${total > 0 ? Math.round((overdue / total) * 100) : 0}% of total`,
       hasArrow: false,
       subtextColor: "text-[#DC2626] dark:text-[#F87171]",
       icon: ShieldAlert,

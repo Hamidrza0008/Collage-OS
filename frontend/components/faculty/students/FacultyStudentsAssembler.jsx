@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
+import { X } from "lucide-react";
 import StudentsHeroBanner from "./StudentsHeroBanner";
 import StudentsGridSection from "./StudentsGridSection";
 import StudentsFilterSidebar from "./StudentsFilterSidebar";
@@ -24,8 +25,20 @@ export default function FacultyStudentsAssembler() {
   const [viewMode, setViewMode] = useState("grid");
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Modal State
+  // Modal & Mobile Filter State
   const [selectedStudent, setSelectedStudent] = useState(null);
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+
+  // Sync ?q= from Command Palette
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (typeof window === "undefined") return;
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get("q");
+      if (q) setSearchQuery(q);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Tab Handlers
   const handleTabChange = (tab) => {
@@ -197,7 +210,7 @@ export default function FacultyStudentsAssembler() {
             myClassesCount={42}
             topProjectsCount={28}
             activeNowCount={12}
-            onOpenFilter={() => {}}
+            onOpenFilter={() => setIsMobileFilterOpen(true)}
           />
         </div>
 
@@ -231,6 +244,46 @@ export default function FacultyStudentsAssembler() {
           <StudentsQuoteCard />
         </div>
       </div>
+
+      {/* Mobile Filter Drawer */}
+      {isMobileFilterOpen && (
+        <div
+          className="fixed inset-0 z-50 xl:hidden bg-black/50 backdrop-blur-xs flex justify-end"
+          onClick={() => setIsMobileFilterOpen(false)}
+        >
+          <div
+            className="w-full max-w-xs h-full bg-[#F7FBF9] dark:bg-[#031A16] p-4 overflow-y-auto space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[#0B3024] dark:text-[#F1FAF6]">Filters</h3>
+              <button
+                type="button"
+                onClick={() => setIsMobileFilterOpen(false)}
+                className="p-1.5 rounded-lg text-[#658278] hover:text-[#0B3024] dark:hover:text-[#F1FAF6]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <StudentsFilterSidebar
+              selectedBranch={selectedBranch}
+              onBranchChange={handleBranchChange}
+              selectedSemester={selectedSemester}
+              onSemesterChange={handleSemesterChange}
+              skillSearch={skillSearch}
+              onSkillSearchChange={handleSkillSearchChange}
+              selectedSkill={selectedSkill}
+              onSkillChange={handleSkillChange}
+              projectStatus={projectStatus}
+              onProjectStatusChange={handleProjectStatusChange}
+              onResetFilters={() => {
+                handleResetFilters();
+                setIsMobileFilterOpen(false);
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Student Profile Drawer / Modal */}
       <StudentProfileModal

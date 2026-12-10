@@ -547,6 +547,30 @@ export function saveStoredNotifications(notifications) {
   }
 }
 
+// Add a new notification item to the top of the store
+export function addNotification(item) {
+  const current = getStoredNotifications();
+  const newEntry = {
+    id: item.id || `notif-${Date.now()}`,
+    type: item.type || "system",
+    priority: item.priority || "important",
+    title: item.title || "Campus Update",
+    message: item.message || "",
+    source: item.source || "Faculty",
+    createdAt: item.createdAt || new Date().toISOString(),
+    read: false,
+    actionRequired: Boolean(item.actionRequired),
+    actionLabel: item.actionLabel || "View Details",
+    entityType: item.entityType || item.type || "system",
+    entityId: item.entityId || "",
+    route: item.route || "/student/notices",
+    tags: item.tags || [],
+  };
+  const updated = [newEntry, ...current.filter((n) => n.id !== newEntry.id)];
+  saveStoredNotifications(updated);
+  return newEntry;
+}
+
 // Mark single notification as read
 export function markNotificationAsRead(id) {
   const items = getStoredNotifications();

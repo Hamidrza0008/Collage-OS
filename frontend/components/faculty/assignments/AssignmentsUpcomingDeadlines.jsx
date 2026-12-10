@@ -1,44 +1,22 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import { Calendar, ArrowRight } from "lucide-react";
 
-export default function AssignmentsUpcomingDeadlines() {
-  const deadlines = [
-    {
-      id: "d1",
-      title: "DSA Practice Set - Arrays",
-      due: "Sep 18, 2025 • Today",
-      dotColor: "bg-[#EA580C]",
-      priority: "High",
-      badgeColor: "bg-[#FEE2E2] dark:bg-[#450A0A] text-[#DC2626] dark:text-[#F87171]",
-    },
-    {
-      id: "d2",
-      title: "Web Dev - Portfolio Project",
-      due: "Sep 20, 2025 • 2 days left",
-      dotColor: "bg-[#9333EA]",
-      priority: "Medium",
-      badgeColor: "bg-[#FFF4E5] dark:bg-[#3D2509] text-[#EA580C] dark:text-[#FB923C]",
-    },
-    {
-      id: "d3",
-      title: "DBMS - ER Diagram",
-      due: "Sep 22, 2025 • 4 days left",
-      dotColor: "bg-[#EA580C]",
-      priority: "Medium",
-      badgeColor: "bg-[#FFF4E5] dark:bg-[#3D2509] text-[#EA580C] dark:text-[#FB923C]",
-    },
-    {
-      id: "d4",
-      title: "OS - Assignment 2",
-      due: "Sep 26, 2025 • 1 week left",
-      dotColor: "bg-[#159B72]",
-      priority: "Low",
-      badgeColor: "bg-[#E6F7F0] dark:bg-[#073629] text-[#159B72] dark:text-[#20D39B]",
-    },
-  ];
+export default function AssignmentsUpcomingDeadlines({ assignments = [], onSelectAssignment, onViewAll }) {
+  const deadlines = (assignments.length > 0 ? assignments : []).slice(0, 4).map((a) => ({
+    id: a.id,
+    raw: a,
+    title: a.title,
+    due: `${a.dueDate} • ${a.dueMeta?.replace(/[()]/g, "") || "Upcoming"}`,
+    dotColor: a.isDueToday ? "bg-[#EA580C]" : a.status === "Pending" ? "bg-[#9333EA]" : "bg-[#159B72]",
+    priority: a.isDueToday ? "High" : a.status === "Pending" ? "Medium" : "Low",
+    badgeColor: a.isDueToday
+      ? "bg-[#FEE2E2] dark:bg-[#450A0A] text-[#DC2626] dark:text-[#F87171]"
+      : a.status === "Pending"
+      ? "bg-[#FFF4E5] dark:bg-[#3D2509] text-[#EA580C] dark:text-[#FB923C]"
+      : "bg-[#E6F7F0] dark:bg-[#073629] text-[#159B72] dark:text-[#20D39B]",
+  }));
 
   return (
     <div className="rounded-2xl bg-white dark:bg-[#06241F] border border-[#D8E8E2] dark:border-[#10372F] p-4 sm:p-5 shadow-xs">
@@ -53,13 +31,14 @@ export default function AssignmentsUpcomingDeadlines() {
           </h2>
         </div>
 
-        <Link
-          href="#all-deadlines"
-          className="inline-flex items-center gap-1 text-xs font-bold text-[#159B72] dark:text-[#20D39B] hover:gap-1.5 transition-all"
+        <button
+          type="button"
+          onClick={onViewAll}
+          className="inline-flex items-center gap-1 text-xs font-bold text-[#159B72] dark:text-[#20D39B] hover:gap-1.5 transition-all cursor-pointer"
         >
           <span>View All</span>
           <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
+        </button>
       </div>
 
       {/* Deadlines List */}
@@ -67,6 +46,7 @@ export default function AssignmentsUpcomingDeadlines() {
         {deadlines.map((item) => (
           <div
             key={item.id}
+            onClick={() => onSelectAssignment && onSelectAssignment(item.raw)}
             className="py-3 flex items-center justify-between gap-3 hover:bg-[#F7FBF9] dark:hover:bg-[#082A24]/60 px-2 rounded-xl transition-colors group cursor-pointer"
           >
             <div className="min-w-0">

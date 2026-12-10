@@ -1,10 +1,16 @@
 "use client";
 
-import React from "react";
+import React, { useRef } from "react";
 import Link from "next/link";
 import { CheckSquare, UploadCloud, FileBarChart, Settings, ChevronRight } from "lucide-react";
 
-export default function AttendanceQuickActions({ onTakeAttendanceClick }) {
+export default function AttendanceQuickActions({
+  onTakeAttendanceClick,
+  onBulkUploadFile,
+  onExportReportClick,
+}) {
+  const fileInputRef = useRef(null);
+
   const actions = [
     {
       id: "take",
@@ -17,18 +23,18 @@ export default function AttendanceQuickActions({ onTakeAttendanceClick }) {
     {
       id: "upload",
       title: "Upload Attendance (Bulk)",
-      subtitle: "Use CSV or text file",
+      subtitle: "Import CSV or text roster",
       icon: UploadCloud,
-      href: "#bulk-upload",
-      onClick: () => alert("Bulk CSV Upload: Drag and drop your biometric attendance CSV or Excel file."),
+      href: null,
+      isUpload: true,
     },
     {
       id: "reports",
-      title: "View Attendance Reports",
-      subtitle: "Class-wise / Student-wise",
+      title: "Download Attendance Report",
+      subtitle: "Export class-wise CSV summary",
       icon: FileBarChart,
-      href: "#reports",
-      onClick: () => alert("Attendance Reports: Generating monthly institutional compliance PDF report."),
+      href: null,
+      onClick: onExportReportClick,
     },
     {
       id: "settings",
@@ -42,6 +48,19 @@ export default function AttendanceQuickActions({ onTakeAttendanceClick }) {
 
   return (
     <div className="rounded-2xl bg-white dark:bg-[#06241F] border border-[#D8E8E2] dark:border-[#10372F] p-4 sm:p-5 shadow-xs">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".csv,.txt"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file && onBulkUploadFile) {
+            onBulkUploadFile(file);
+          }
+          e.target.value = "";
+        }}
+      />
       <h2 className="text-sm sm:text-base font-bold text-[#0B3024] dark:text-[#F1FAF6] pb-3 border-b border-[#F0F5F2] dark:border-[#0E352E]">
         Quick Actions
       </h2>
@@ -86,7 +105,7 @@ export default function AttendanceQuickActions({ onTakeAttendanceClick }) {
             <button
               key={act.id}
               type="button"
-              onClick={act.onClick}
+              onClick={act.isUpload ? () => fileInputRef.current?.click() : act.onClick}
               className="w-full text-left py-3 flex items-center justify-between gap-3 hover:bg-[#F7FBF9] dark:hover:bg-[#082A24]/60 px-2 rounded-xl transition-colors group cursor-pointer"
             >
               {content}

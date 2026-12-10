@@ -12,6 +12,7 @@ import CreateAnnouncementModal from "./CreateAnnouncementModal";
 import DeleteConfirmModal from "./DeleteConfirmModal";
 import MobileNoticeFilterDrawer from "./MobileNoticeFilterDrawer";
 import { INITIAL_FACULTY_NOTICES } from "./facultyNoticesData";
+import { addNotification } from "@/components/notifications/notificationData";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 
 const STORAGE_KEY = "college_os_faculty_notices_v2";
@@ -66,6 +67,7 @@ export default function FacultyNoticesAssembler() {
     setNotices(updatedNotices);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedNotices));
+      window.dispatchEvent(new CustomEvent("college_os_faculty_notices_updated"));
     } catch {
       // Ignore localStorage write error if in private mode
     }
@@ -207,10 +209,22 @@ export default function FacultyNoticesAssembler() {
       );
     } else {
       updated = [savedNotice, ...notices];
+      if (status !== "Draft") {
+        addNotification({
+          id: `notif-notice-${savedNotice.id}`,
+          type: "system",
+          priority: savedNotice.urgent ? "urgent" : "important",
+          title: savedNotice.title,
+          message: savedNotice.description,
+          source: savedNotice.author || "Faculty Broadcast",
+          route: "/student/notices",
+          actionLabel: "Read Notice",
+        });
+      }
       showToast(
         status === "Draft"
-          ? "Demo notice saved as draft locally. No students were notified."
-          : "Demo notice saved locally. No students were notified."
+          ? "Notice draft saved locally."
+          : `Notice "${savedNotice.title}" published & synced to student portal!`
       );
     }
     persistNotices(updated);
@@ -229,10 +243,22 @@ export default function FacultyNoticesAssembler() {
       );
     } else {
       updated = [savedAnnouncement, ...notices];
+      if (status !== "Draft") {
+        addNotification({
+          id: `notif-ann-${savedAnnouncement.id}`,
+          type: "system",
+          priority: savedAnnouncement.urgent ? "urgent" : "important",
+          title: savedAnnouncement.title,
+          message: savedAnnouncement.description,
+          source: savedAnnouncement.author || "Faculty Broadcast",
+          route: "/student/notices",
+          actionLabel: "View Announcement",
+        });
+      }
       showToast(
         status === "Draft"
-          ? "Demo announcement saved as draft locally. No students were notified."
-          : "Demo announcement published locally. No students were notified."
+          ? "Announcement draft saved locally."
+          : `Announcement "${savedAnnouncement.title}" published & synced to student portal!`
       );
     }
     persistNotices(updated);

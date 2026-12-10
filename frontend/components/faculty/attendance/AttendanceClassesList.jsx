@@ -2,66 +2,14 @@
 
 import React, { useState } from "react";
 import { Calendar, Search, Filter, Users, ChevronRight, CheckSquare } from "lucide-react";
+import { INITIAL_ATTENDANCE_CLASSES } from "../facultyStore";
 
-export default function AttendanceClassesList({ onMarkAttendance }) {
+export default function AttendanceClassesList({ classes: propClasses, onMarkAttendance }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterSemester, setFilterSemester] = useState("all");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
-  const classes = [
-    {
-      id: "dsa",
-      code: "CSE-301",
-      shortName: "DSA",
-      fullName: "Data Structures & Algorithms",
-      batch: "Sem 5 • B.Tech CSE",
-      semester: 5,
-      studentsCount: 42,
-      attendance: 78,
-      present: 32,
-      absent: 10,
-      badgeStyle: "bg-[#DDF4EB] dark:bg-[#073629] text-[#159B72] dark:text-[#20D39B] border-[#159B72]/20",
-    },
-    {
-      id: "webdev",
-      code: "CSE-302",
-      shortName: "WD",
-      fullName: "Web Development",
-      batch: "Sem 3 • B.Tech CSE",
-      semester: 3,
-      studentsCount: 38,
-      attendance: 85,
-      present: 32,
-      absent: 6,
-      badgeStyle: "bg-[#E8F3FF] dark:bg-[#082A40] text-[#2563EB] dark:text-[#60A5FA] border-[#2563EB]/20",
-    },
-    {
-      id: "dbms",
-      code: "CSE-303",
-      shortName: "DBMS",
-      fullName: "Database Management Systems",
-      batch: "Sem 5 • B.Tech CSE",
-      semester: 5,
-      studentsCount: 40,
-      attendance: 72,
-      present: 29,
-      absent: 11,
-      badgeStyle: "bg-[#F5EDFF] dark:bg-[#2C1340] text-[#9333EA] dark:text-[#C084FC] border-[#9333EA]/20",
-    },
-    {
-      id: "cn",
-      code: "CSE-304",
-      shortName: "CN",
-      fullName: "Computer Networks",
-      batch: "Sem 3 • B.Tech CSE",
-      semester: 3,
-      studentsCount: 28,
-      attendance: 90,
-      present: 25,
-      absent: 3,
-      badgeStyle: "bg-[#FFF3E8] dark:bg-[#382008] text-[#EA580C] dark:text-[#FB923C] border-[#EA580C]/20",
-    },
-  ];
+  const classes = propClasses && propClasses.length > 0 ? propClasses : INITIAL_ATTENDANCE_CLASSES;
 
   const filteredClasses = classes.filter((cls) => {
     const matchesSearch =

@@ -1,30 +1,25 @@
 "use client";
 
-import React, { useState } from "react";
-import { X, Check, Search, CheckCircle2, UserCheck, AlertCircle } from "lucide-react";
-
-const DEMO_ROSTER = [
-  { roll: "22CS001", name: "Aarav Sharma", status: "P" },
-  { roll: "22CS002", name: "Ananya Verma", status: "P" },
-  { roll: "22CS003", name: "Arjun Reddy", status: "P" },
-  { roll: "22CS004", name: "Bhavya Nair", status: "A" },
-  { roll: "22CS005", name: "Chetan Gupta", status: "P" },
-  { roll: "22CS006", name: "Dev Patel", status: "P" },
-  { roll: "22CS007", name: "Divya Kapoor", status: "P" },
-  { roll: "22CS008", name: "Farhan Ali", status: "A" },
-  { roll: "22CS009", name: "Gayatri Joshi", status: "P" },
-  { roll: "22CS010", name: "Hamid Rza", status: "P" },
-  { roll: "22CS011", name: "Ishaan Malhotra", status: "L" },
-  { roll: "22CS012", name: "Jaya Mishra", status: "P" },
-  { roll: "22CS013", name: "Kunal Bansal", status: "P" },
-  { roll: "22CS014", name: "Lavanya Rao", status: "A" },
-  { roll: "22CS015", name: "Manish Tiwari", status: "P" },
-];
+import React, { useState, useEffect } from "react";
+import { X, Check, Search, UserCheck } from "lucide-react";
+import {
+  INITIAL_ATTENDANCE_ROSTER,
+  getRosterForClass,
+  saveAttendanceForClass,
+} from "../facultyStore";
 
 export default function AttendanceMarkModal({ activeClass, onClose, onSaveSuccess }) {
-  const [students, setStudents] = useState(DEMO_ROSTER);
+  const [students, setStudents] = useState(INITIAL_ATTENDANCE_ROSTER);
   const [search, setSearch] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (!activeClass?.id) return;
+    const timer = setTimeout(() => {
+      setStudents(getRosterForClass(activeClass.id));
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [activeClass?.id]);
 
   if (!activeClass) return null;
 
@@ -51,12 +46,16 @@ export default function AttendanceMarkModal({ activeClass, onClose, onSaveSucces
   const handleSave = () => {
     setIsSaving(true);
     setTimeout(() => {
+      const result = saveAttendanceForClass(activeClass.id, students);
       setIsSaving(false);
       if (onSaveSuccess) {
-        onSaveSuccess(`Attendance for ${activeClass.fullName} marked: ${presentCount} Present, ${absentCount} Absent.`);
+        onSaveSuccess(
+          `Attendance saved for ${activeClass.fullName}: ${presentCount} Present, ${absentCount} Absent (${result.pct}%).`,
+          result.updatedClasses
+        );
       }
       onClose();
-    }, 600);
+    }, 350);
   };
 
   return (

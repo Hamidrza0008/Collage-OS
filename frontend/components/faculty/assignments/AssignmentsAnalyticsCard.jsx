@@ -1,13 +1,16 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import { TrendingUp, ArrowRight } from "lucide-react";
 
-export default function AssignmentsAnalyticsCard() {
+export default function AssignmentsAnalyticsCard({ assignments = [], onViewDetails }) {
+  const total = assignments.length || 10;
+  const submitted = assignments.filter((a) => a.status === "Active" || a.submitted > 0).length;
+  const pending = assignments.filter((a) => a.status === "Pending").length;
+  const overdue = assignments.filter((a) => a.isDueToday).length;
   const radius = 34;
   const circumference = 2 * Math.PI * radius; // ≈ 213.6
-  const rate = 67;
+  const rate = total > 0 ? Math.round((submitted / total) * 100) : 67;
   const strokeOffset = circumference - (rate / 100) * circumference;
 
   return (
@@ -23,13 +26,14 @@ export default function AssignmentsAnalyticsCard() {
           </h2>
         </div>
 
-        <Link
-          href="#analytics"
-          className="inline-flex items-center gap-1 text-xs font-bold text-[#159B72] dark:text-[#20D39B] hover:gap-1.5 transition-all"
+        <button
+          type="button"
+          onClick={onViewDetails}
+          className="inline-flex items-center gap-1 text-xs font-bold text-[#159B72] dark:text-[#20D39B] hover:gap-1.5 transition-all cursor-pointer"
         >
           <span>View Details</span>
           <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
+        </button>
       </div>
 
       {/* Donut & Rate */}
@@ -68,7 +72,7 @@ export default function AssignmentsAnalyticsCard() {
             Submission Rate
           </h3>
           <p className="text-[11px] text-[#658278] dark:text-[#789991] mt-0.5">
-            12 of 18 submitted
+            {submitted} of {total} active
           </p>
         </div>
       </div>
@@ -78,7 +82,7 @@ export default function AssignmentsAnalyticsCard() {
         <div>
           <div className="flex items-center justify-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-[#EA580C]" />
-            <span className="text-xs font-bold text-[#0B3024] dark:text-[#F1FAF6]">6</span>
+            <span className="text-xs font-bold text-[#0B3024] dark:text-[#F1FAF6]">{pending}</span>
           </div>
           <span className="text-[10px] text-[#658278] dark:text-[#789991]">Pending</span>
         </div>
@@ -86,15 +90,15 @@ export default function AssignmentsAnalyticsCard() {
         <div>
           <div className="flex items-center justify-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-[#DC2626]" />
-            <span className="text-xs font-bold text-[#0B3024] dark:text-[#F1FAF6]">2</span>
+            <span className="text-xs font-bold text-[#0B3024] dark:text-[#F1FAF6]">{overdue}</span>
           </div>
-          <span className="text-[10px] text-[#658278] dark:text-[#789991]">Overdue</span>
+          <span className="text-[10px] text-[#658278] dark:text-[#789991]">Due Today</span>
         </div>
 
         <div>
           <div className="flex items-center justify-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-[#159B72]" />
-            <span className="text-xs font-bold text-[#0B3024] dark:text-[#F1FAF6]">12</span>
+            <span className="text-xs font-bold text-[#0B3024] dark:text-[#F1FAF6]">{submitted}</span>
           </div>
           <span className="text-[10px] text-[#658278] dark:text-[#789991]">Submitted</span>
         </div>

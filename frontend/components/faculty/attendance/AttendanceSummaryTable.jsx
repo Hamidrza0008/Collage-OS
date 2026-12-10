@@ -2,52 +2,22 @@
 
 import React, { useState } from "react";
 import { BarChart3, ChevronDown, ArrowUpRight } from "lucide-react";
+import { INITIAL_ATTENDANCE_CLASSES } from "../facultyStore";
 
-export default function AttendanceSummaryTable() {
+export default function AttendanceSummaryTable({ classes }) {
   const [timeframe, setTimeframe] = useState("semester");
 
-  const rows = [
-    {
-      id: "dsa",
-      className: "DSA (CSE-301)",
-      dotColor: "bg-[#159B72]",
-      totalStudents: 42,
-      present: 32,
-      absent: 10,
-      percentage: 78,
-      trend: "6%",
-    },
-    {
-      id: "webdev",
-      className: "Web Dev (CSE-302)",
-      dotColor: "bg-[#2563EB]",
-      totalStudents: 38,
-      present: 32,
-      absent: 6,
-      percentage: 85,
-      trend: "8%",
-    },
-    {
-      id: "dbms",
-      className: "DBMS (CSE-303)",
-      dotColor: "bg-[#9333EA]",
-      totalStudents: 40,
-      present: 29,
-      absent: 11,
-      percentage: 72,
-      trend: "4%",
-    },
-    {
-      id: "cn",
-      className: "CN (CSE-304)",
-      dotColor: "bg-[#EA580C]",
-      totalStudents: 28,
-      present: 25,
-      absent: 3,
-      percentage: 90,
-      trend: "7%",
-    },
-  ];
+  const sourceClasses = classes && classes.length > 0 ? classes : INITIAL_ATTENDANCE_CLASSES;
+  const rows = sourceClasses.map((cls) => ({
+    id: cls.id,
+    className: `${cls.shortName === "WD" ? "Web Dev" : cls.shortName} (${cls.code})`,
+    dotColor: cls.dotColor || "bg-[#159B72]",
+    totalStudents: cls.studentsCount,
+    present: cls.present,
+    absent: cls.absent,
+    percentage: cls.attendance,
+    trend: cls.trend || "6%",
+  }));
 
   return (
     <div className="rounded-2xl bg-white dark:bg-[#06241F] border border-[#D8E8E2] dark:border-[#10372F] p-4 sm:p-5 md:p-6 shadow-xs overflow-hidden">
