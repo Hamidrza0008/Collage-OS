@@ -1,4 +1,4 @@
-# College OS — AI-Powered Digital Campus Platform
+# CollegeOS — AI-Powered Digital Campus Platform
 
 > **A modern, unified digital campus operating system bridging the gap between fragmented academic administration, student collaboration, and context-aware artificial intelligence.**
 
